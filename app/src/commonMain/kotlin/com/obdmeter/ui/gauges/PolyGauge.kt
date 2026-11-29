@@ -10,6 +10,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -210,6 +212,11 @@ fun PolyGauge(
     val warp = look.scaleWarp
     val f = ScaleWarp.warp(warp, animated(def, if (unsupported) null else value, look.smoothing))
     val warn = isWarn(def, value)
+    // 重い部分は絵にして使い回す: 動かない部分 (帯の全体・外枠・目盛り・数字) と、光った帯 (現在値の位置で切り抜いて使う)
+    val fxTrack = remember { FxLayer("poly-track") }
+    val fxStatic = remember { FxLayer("poly-static") }
+    val fxLit = remember { FxLayer("poly-lit") }
+    val trackCache = remember { arrayOfNulls<Any>(2) }
     Canvas(modifier) {
         val w = size.width; val h = size.height
         val d = min(w, h)
@@ -218,7 +225,10 @@ fun PolyGauge(
         val c = Offset(w / 2f, h / 2f)
         // 針の軸 (針と帯・目盛りの向きを決める)
         val aim = Offset(c.x + w * look.pivotX, c.y + h * look.pivotY)
-        val tr = PolyShape.track(look.polyPoints, look.polyRound, c, w, h, d)
+        // 折れ線 (形と大きさが変わったときだけ作り直す)
+        val trKey = listOf(look.polyPoints, look.polyRound, w, h)
+        val tr = if (trackCache[0] == trKey) trackCache[1] as PolyShape.Track
+            else PolyShape.track(look.polyPoints, look.polyRound, c, w, h, d).also { trackCache[0] = trKey; trackCache[1] = it }
         fun wf(v: Double): Float = ScaleWarp.warp(warp, fraction(def, v))
         fun path(pts: List<Offset>) = Path().apply { pts.firstOrNull()?.let { moveTo(it.x, it.y) }; for (i in 1 until pts.size) lineTo(pts[i].x, pts[i].y) }
 
@@ -227,7 +237,7 @@ fun PolyGauge(
         // 層を細かく重ねて、なめらかに薄くする
         val layers = 24
         val step = band / layers
-        fun drawBand(t0: Float, t1: Float, color: Color, strength: Float) {
+        fun DrawScope.drawBand(t0: Float, t1: Float, color: Color, strength: Float) {
             if (t1 <= t0 || band <= 0f) return
             for (k in 0 until layers) {
                 val a = (1f - k / layers.toFloat()).let { it * it } * strength * 0.45f
@@ -237,53 +247,72 @@ fun PolyGauge(
             }
         }
         val accent = if (warn) GaugeColors.Warn else look.accent
-        if (look.showTrack) drawBand(0f, 1f, look.trackColor ?: accent.copy(alpha = 0.35f), look.polyBandStrength * 0.6f)
-        if (look.showValueArc) drawBand(0f, f, accent, look.polyBandStrength)
-
-        // 外枠の線
         val lw = d * 0.008f * look.polyLine
-        if (lw > 0f) {
-            val all = tr.points(0f, 1f, 0f, aim)
-            if (look.scaleGlow > 0f) drawPath(path(all), look.tickColor.copy(alpha = 0.35f * look.scaleGlow), style = Stroke(lw + d * 0.02f * look.scaleGlow, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(path(all), look.tickColor, style = Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            look.redZone?.let { z ->
-                val s = wf(z.start); val e = wf(z.endInclusive)
-                if (e > s) drawPath(path(tr.points(s, e, -lw, aim)), look.redZoneColor, style = Stroke(lw * 3f, join = StrokeJoin.Round))
+
+        val staticKey = listOf(look.copy(polyShowPoints = false), def.min, def.max, fonts.label, aim)
+        // 帯の全体 (薄く)
+        if (look.showTrack && band > 0f) fxTrack.draw(this, staticKey) {
+            drawBand(0f, 1f, look.trackColor ?: look.accent.copy(alpha = 0.35f), look.polyBandStrength * 0.6f)
+        }
+        // 現在値までの帯: 光った帯の絵を、始点から現在値までの形で切り抜いて描く
+        if (look.showValueArc && f > 0.0005f && band > 0f) {
+            val outer = tr.points(0f, f, -step * 3f, aim)
+            val inner = tr.points(0f, f, band + step * 3f, aim)
+            val region = Path().apply {
+                moveTo(outer[0].x, outer[0].y)
+                for (i in 1 until outer.size) lineTo(outer[i].x, outer[i].y)
+                for (i in inner.indices.reversed()) lineTo(inner[i].x, inner[i].y)
+                close()
+            }
+            clipPath(region) {
+                fxLit.draw(this, listOf(look.copy(polyShowPoints = false), accent, aim)) { drawBand(0f, 1f, accent, look.polyBandStrength) }
             }
         }
-
-        // 目盛りと数字 (折れ線に直角、内側へ)
-        val scale = TickScale.of(def.min, def.max, look.majorDivisions)
-        val majors = ScaleWarp.majors(def.min, def.max, look.majorDivisions)
-        val majorLen = d * 0.05f * look.majorTickLength
-        val minorLen = d * 0.025f * look.minorTickLength
-        val labelSize = d * 0.07f * look.labelSize
-        fun tickAt(t: Float, len: Float, width: Float) {
-            val (p, dir) = tr.at(t)
-            val n = PolyShape.normal(p, dir, aim)
-            drawLine(look.tickColor, p, p + n * len, width, cap = StrokeCap.Butt)
-        }
-        if (look.showTicks) {
-            for ((i, v) in majors.withIndex()) {
-                tickAt(wf(v), majorLen, d * 0.01f)
-                val next = majors.getOrNull(i + 1) ?: continue
-                for (k in 1..look.minorDivisions) {
-                    val mv = v + (next - v) * k / (look.minorDivisions + 1)
-                    tickAt(wf(mv), minorLen, d * 0.006f)
+        // 動かない部分 (外枠・目盛り・数字)
+        fxStatic.draw(this, staticKey) {
+            // 外枠の線
+            if (lw > 0f) {
+                val all = path(tr.points(0f, 1f, 0f, aim))
+                if (look.scaleGlow > 0f) drawPath(all, look.tickColor.copy(alpha = 0.35f * look.scaleGlow), style = Stroke(lw + d * 0.02f * look.scaleGlow, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(all, look.tickColor, style = Stroke(lw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                look.redZone?.let { z ->
+                    val s = wf(z.start); val e = wf(z.endInclusive)
+                    if (e > s) drawPath(path(tr.points(s, e, -lw, aim)), look.redZoneColor, style = Stroke(lw * 3f, join = StrokeJoin.Round))
                 }
             }
-        }
-        if (look.showLabels) {
-            // 最大値が切れ目に来ないとき、最大値の数字と近すぎる 1 つ前の数字は出さない (最大値の数字は残す)
-            val regular = scale.values(def.max)
-            val skip = if (majors.size > regular.size && regular.isNotEmpty() && def.max - regular.last() < scale.step * 0.5) regular.last() else null
-            for (v in majors) {
-                if (v == skip) continue
-                val (p, dir) = tr.at(wf(v))
+            // 目盛りと数字 (折れ線に直角、内側へ)
+            val scale = TickScale.of(def.min, def.max, look.majorDivisions)
+            val majors = ScaleWarp.majors(def.min, def.max, look.majorDivisions)
+            val majorLen = d * 0.05f * look.majorTickLength
+            val minorLen = d * 0.025f * look.minorTickLength
+            val labelSize = d * 0.07f * look.labelSize
+            fun tickAt(t: Float, len: Float, width: Float) {
+                val (p, dir) = tr.at(t)
                 val n = PolyShape.normal(p, dir, aim)
-                val r = (if (look.showTicks) majorLen else d * 0.03f) + labelSize * 0.75f + d * look.labelGap
-                drawCenteredGlowText(tm, scale.label(v), p + n * r,
-                    TextStyle(color = look.labelColor, fontFamily = fonts.label, fontSize = labelSize.toSp()), look.scaleGlow, labelSize)
+                drawLine(look.tickColor, p, p + n * len, width, cap = StrokeCap.Butt)
+            }
+            if (look.showTicks) {
+                for ((i, v) in majors.withIndex()) {
+                    tickAt(wf(v), majorLen, d * 0.01f)
+                    val next = majors.getOrNull(i + 1) ?: continue
+                    for (k in 1..look.minorDivisions) {
+                        val mv = v + (next - v) * k / (look.minorDivisions + 1)
+                        tickAt(wf(mv), minorLen, d * 0.006f)
+                    }
+                }
+            }
+            if (look.showLabels) {
+                // 最大値が切れ目に来ないとき、最大値の数字と近すぎる 1 つ前の数字は出さない (最大値の数字は残す)
+                val regular = scale.values(def.max)
+                val skip = if (majors.size > regular.size && regular.isNotEmpty() && def.max - regular.last() < scale.step * 0.5) regular.last() else null
+                for (v in majors) {
+                    if (v == skip) continue
+                    val (p, dir) = tr.at(wf(v))
+                    val n = PolyShape.normal(p, dir, aim)
+                    val r = (if (look.showTicks) majorLen else d * 0.03f) + labelSize * 0.75f + d * look.labelGap
+                    drawCenteredGlowText(tm, scale.label(v), p + n * r,
+                        TextStyle(color = look.labelColor, fontFamily = fonts.label, fontSize = labelSize.toSp()), look.scaleGlow, labelSize)
+                }
             }
         }
 
