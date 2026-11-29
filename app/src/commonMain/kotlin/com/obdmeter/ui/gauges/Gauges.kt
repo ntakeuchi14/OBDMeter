@@ -115,8 +115,6 @@ data class GaugeLook(
     val minorTickLength: Float = 1f,
     /** 数字と目盛りの距離の増減 (直径に対する比率) */
     val labelGap: Float = 0f,
-    val labelAngleOffset: Float = 0f,
-    val labelThin: Boolean = true,
     val showLabels: Boolean = true,
     val tickRadius: Float = 1f,
     val tickColor: Color = GaugeColors.Tick,
@@ -781,7 +779,7 @@ fun AnalogGauge(
         val hideLabelAt = if (endExtra && def.max - regular.last() < scale.step * 0.5) regular.lastIndex else -1
         // 可変間隔で狭くした区間は数字が重なるので、近すぎる数字は間引く (最大値の数字は残す)
         val labelHidden = BooleanArray(majors.size)
-        if (warp != null && majors.size > 1 && look.labelThin) {
+        if (warp != null && majors.size > 1) {
             val labelR0 = tickOuter - (if (look.showTicks) majorLen else d * 0.05f) - d * 0.06f * look.labelSize - d * look.labelGap
             val minGap = d * 0.07f * look.labelSize * 1.6f
             fun dist(i: Int, j: Int) = abs(wf(majors[i]) - wf(majors[j])) * abs(sweep) * (kotlin.math.PI.toFloat() / 180f) * max(labelR0, 1f)
@@ -826,10 +824,7 @@ fun AnalogGauge(
                 // 数字は主目盛りの内側 (主目盛りを描かないときも、標準の長さの位置を基準にする)
                 val labelR = tickOuter - (if (look.showTicks) majorLen else d * 0.05f) - d * 0.06f * look.labelSize - d * look.labelGap
                 drawCenteredGlowText(tm, if (look.clock != null && t == 0.0) "12" else scale.label(t),
-                    // 目盛りに沿ってずらす (+ は値の大きい側。sweep の向きに合わせる)
-                    (a + com.obdmeter.util.toRadians((look.labelAngleOffset * kotlin.math.sign(sweep)).toDouble())).let { la ->
-                        Offset(pc.x + labelR * cos(la).toFloat(), pc.y + q * labelR * sin(la).toFloat())
-                    },
+                    Offset(pc.x + labelR * cos(a).toFloat(), pc.y + q * labelR * sin(a).toFloat()),
                     TextStyle(color = look.labelColor, fontFamily = fonts.label, fontSize = labelSize), look.scaleGlow, d * 0.07f * look.labelSize)
             }
             // 小目盛り
@@ -855,7 +850,7 @@ fun AnalogGauge(
         if (look.scaleGlow > 0f) {
             fx.scale.draw(this, listOf(
                 look.tickColor, look.labelColor, look.majorDivisions, look.minorDivisions, look.midTick, look.midTickLength, look.scaleOutline,
-                look.majorTickLength, look.minorTickLength, look.labelGap, warp, look.labelAngleOffset, look.labelThin,
+                look.majorTickLength, look.minorTickLength, look.labelGap, warp,
                 look.labelSize, look.showTicks, look.showLabels, look.scaleGlow, start, sweep, def.min, def.max, pc, q, tickOuter,
                 fonts.label, d,
             ), drawScale)
