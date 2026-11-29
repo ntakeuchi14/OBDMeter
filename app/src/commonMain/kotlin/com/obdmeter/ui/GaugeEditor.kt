@@ -410,7 +410,10 @@ private fun ItemTab(
     Head("表示形式")
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         GaugeStyle.entries.forEach { s ->
-            FilterChip(g.style == s, { replace(g.copy(style = s)) }, { Text(s.label) }, Modifier.padding(end = 6.dp))
+            FilterChip(g.style == s, {
+                // 折れ線メーターは形が四角くないので、はじめはカードの背景を消して透かす
+                replace(if (s == GaugeStyle.POLY && g.style != GaugeStyle.POLY) g.copy(style = s, design = g.design.copy(showCard = false)) else g.copy(style = s))
+            }, { Text(s.label) }, Modifier.padding(end = 6.dp))
         }
     }
     Hint("表示形式を変えると、その形式で使う設定のタブに切り替わります (ほかの形式の設定は残っています)。")
@@ -1272,7 +1275,10 @@ private fun ButtonTab(
     Head("表示形式")
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         GaugeStyle.entries.forEach { s ->
-            FilterChip(g.style == s, { replace(g.copy(style = s)) }, { Text(s.label) }, Modifier.padding(end = 6.dp))
+            FilterChip(g.style == s, {
+                // 折れ線メーターは形が四角くないので、はじめはカードの背景を消して透かす
+                replace(if (s == GaugeStyle.POLY && g.style != GaugeStyle.POLY) g.copy(style = s, design = g.design.copy(showCard = false)) else g.copy(style = s))
+            }, { Text(s.label) }, Modifier.padding(end = 6.dp))
         }
     }
     Head("押したときの動作")
@@ -2577,6 +2583,7 @@ private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((Ga
     }
     Head("背景")
     ColorLine("メーターの背景色 (既定 = なし)", d.faceColor, Color.Transparent) { c -> update { it.copy(faceColor = c) } }
+    CardSwitch(d, update, g.style)
 }
 
 /** プレビューの折れ線メーターで、角を指でつまんで動かす */
