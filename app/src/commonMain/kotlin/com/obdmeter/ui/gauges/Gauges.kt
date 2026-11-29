@@ -479,7 +479,7 @@ fun GaugeCard(
                 series.ifEmpty { listOf(ChartSeries(def, value)) }, look, fonts, interactive, Modifier.fillMaxSize(), historySlot,
             )
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
-            GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts)
+            GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
         }
     }
 }

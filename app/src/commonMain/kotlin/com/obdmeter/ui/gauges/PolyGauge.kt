@@ -189,6 +189,8 @@ fun PolyGauge(
     image: ImageBitmap?,
     modifier: Modifier = Modifier,
     fonts: GaugeFontSet,
+    peak: Double? = null,
+    peakReturn: Float = 0f,
 ) {
     val tm = rememberTextMeasurer()
     val warp = look.scaleWarp
@@ -283,21 +285,49 @@ fun PolyGauge(
             drawCircle(Color.White.copy(alpha = 0.6f), d * 0.012f, aim)
         }
 
-        // 針: 折れ線の上の現在値の位置から、針の軸の方へ
-        if (look.showNeedle && !unsupported) {
-            val (p, dir) = tr.at(f)
+        // 最大値の位置 (描く時間が過ぎたら、今の針の位置へゆっくり戻す)
+        val pf = peak?.let { val p0 = wf(it); p0 + (f - p0) * peakReturn }
+        // 針の形 (折れ線の上の位置 [t] から針の軸の方へ)
+        fun needle(t: Float, lenMul: Float, widthMul: Float, color: Color, glow: Float) {
+            val (p, dir) = tr.at(t)
             val n = PolyShape.normal(p, dir, aim)
             val to = (aim - p).let { v -> val l = v.getDistance(); if (l < 1e-3f) n else v / l }
-            val len = d * 0.2f * look.needleLength
             val a = p - to * (d * 0.02f)
-            val b = p + to * len
-            val nw = d * 0.014f * look.needleWidth
-            val nc = if (warn) GaugeColors.Warn else look.needleColor
-            if (look.needleGlow > 0f) {
-                drawLine(nc.copy(alpha = 0.25f * look.needleGlow), a, b, nw + d * 0.03f * look.needleGlow, cap = StrokeCap.Round)
-                drawLine(nc.copy(alpha = 0.45f * look.needleGlow), a, b, nw + d * 0.012f * look.needleGlow, cap = StrokeCap.Round)
+            val b = p + to * (d * 0.2f * lenMul)
+            val nw = d * 0.014f * widthMul
+            if (glow > 0f) {
+                drawLine(color.copy(alpha = 0.25f * glow), a, b, nw + d * 0.03f * glow, cap = StrokeCap.Round)
+                drawLine(color.copy(alpha = 0.45f * glow), a, b, nw + d * 0.012f * glow, cap = StrokeCap.Round)
             }
-            drawLine(nc, a, b, nw, cap = StrokeCap.Round)
+            drawLine(color, a, b, nw, cap = StrokeCap.Round)
+        }
+        // 最大値の印: 外枠の外側から内側へ向いた三角形
+        if (pf != null && look.peakMark) {
+            val (p, dir) = tr.at(pf)
+            val n = PolyShape.normal(p, dir, aim)
+            val half = d * 0.022f
+            val tip = p + n * (d * 0.01f)
+            val base = p - n * (d * 0.035f)
+            drawPath(Path().apply {
+                moveTo(tip.x, tip.y)
+                lineTo(base.x + dir.x * half, base.y + dir.y * half)
+                lineTo(base.x - dir.x * half, base.y - dir.y * half)
+                close()
+            }, look.peakColor)
+        }
+        // 最大値の針 (本当の針の 1 つ奥)
+        if (pf != null && look.peakNeedle && !unsupported) {
+            needle(pf, look.needleLength * look.peakNeedleLength, look.needleWidth * look.peakNeedleWidth, look.peakNeedleColor, 0f)
+        }
+        // 最大値を数字で (中心から、ずれは短い方の辺に対する割合)
+        if (peak != null && look.showPeakValue) {
+            drawCenteredText(tm, "MAX " + def.format(peak), Offset(aim.x + d * look.peakTextX, aim.y + d * look.peakTextY),
+                TextStyle(color = look.peakTextColor, fontSize = (d * 0.05f * look.peakTextSize).toSp(), fontFamily = fonts.value))
+        }
+
+        // 針: 折れ線の上の現在値の位置から、針の軸の方へ
+        if (look.showNeedle && !unsupported) {
+            needle(f, look.needleLength, look.needleWidth, if (warn) GaugeColors.Warn else look.needleColor, look.needleGlow)
         }
     }
 }

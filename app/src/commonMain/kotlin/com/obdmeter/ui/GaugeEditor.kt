@@ -1128,7 +1128,7 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
         ) { v -> update { it.copy(peakKeep = v) } }
         if (g.style != GaugeStyle.DIGITAL) {
             SwitchLine("最大値の位置に印を描く", null, d.peakMarkShow) { v -> update { it.copy(peakMarkShow = v) } }
-            if (g.style == GaugeStyle.ANALOG) {
+            if (g.style == GaugeStyle.ANALOG || g.style == GaugeStyle.POLY) {
                 SwitchLine("最大値の位置に針を残す (最大値針)", "針と同じ形で、本当の針のすぐ奥に描きます", d.peakNeedle) { v -> update { it.copy(peakNeedle = v) } }
                 if (d.peakNeedle) {
                     val dflt = (d.peakColor?.let { Color(it) } ?: GaugeColors.Peak).copy(alpha = 0.55f)
@@ -2581,6 +2581,9 @@ private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((Ga
         }
         ColorLine("レッドゾーンの色", d.redZoneColor, GaugeColors.WarnZone) { c -> update { it.copy(redZoneColor = c) } }
     }
+    Head("針の動き")
+    SliderLine("なめらかさ", d.smoothing * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(smoothing = snap(v, 5f) / 100f) } }
+    PeakSection(g, update)
     Head("背景")
     ColorLine("メーターの背景色 (既定 = なし)", d.faceColor, Color.Transparent) { c -> update { it.copy(faceColor = c) } }
     CardSwitch(d, update, g.style)

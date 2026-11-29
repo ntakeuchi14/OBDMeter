@@ -51,7 +51,7 @@ object EditorTabs {
     fun usesLabelField(style: GaugeStyle): Boolean = style !in setOf(GaugeStyle.TABLE, GaugeStyle.MONITOR)
 
     /** 最大値 (ピーク値) を使う */
-    fun usesPeak(style: GaugeStyle): Boolean = style in setOf(GaugeStyle.ANALOG, GaugeStyle.BAR, GaugeStyle.DIGITAL)
+    fun usesPeak(style: GaugeStyle): Boolean = style in setOf(GaugeStyle.ANALOG, GaugeStyle.BAR, GaugeStyle.DIGITAL, GaugeStyle.POLY)
 
     /** 外周リングを使う */
     fun usesRing(style: GaugeStyle): Boolean = style in setOf(GaugeStyle.ANALOG, GaugeStyle.LAMP, GaugeStyle.BUTTON)

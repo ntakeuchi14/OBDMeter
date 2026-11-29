@@ -17,7 +17,7 @@ object ReadPlan {
         // 失火履歴は、表示中は失火カウンタ #1〜#6 も読む (表示していなくても AppCore が見ている)
         else if (com.obdmeter.core.DeviceItems.isMisfireLog(g.pidKey)) listOf(g.pidKey) + MisfireLog.keysFor(g.pidKey)
         // 「エンジン停止中は最大値を記録しない」は回転数も読む
-        else if (g.style in setOf(GaugeStyle.ANALOG, GaugeStyle.BAR, GaugeStyle.DIGITAL) && g.design.showPeak && g.design.peakEngineRunningOnly)
+        else if (g.style in setOf(GaugeStyle.ANALOG, GaugeStyle.BAR, GaugeStyle.DIGITAL, GaugeStyle.POLY) && g.design.showPeak && g.design.peakEngineRunningOnly)
             listOf(g.pidKey, engineRpmKey(g.pidKey))
         else if (g.style == GaugeStyle.CHART || g.style == GaugeStyle.TABLE || g.style == GaugeStyle.MONITOR) g.chartAllKeys else listOf(g.pidKey)
 
