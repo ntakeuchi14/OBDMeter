@@ -7,6 +7,7 @@ enum class EditorTab(val label: String) {
     ITEM("項目"),
     ITEM_AXIS("項目・軸"),
     SCALE("目盛り・針"),
+    SHAPE("形・目盛り"),
     BAR("バーの形"),
     LAMP("点灯条件・色"),
     BUTTON("ボタン"),
@@ -33,6 +34,7 @@ object EditorTabs {
         GaugeStyle.MONITOR -> listOf(EditorTab.ITEM, EditorTab.VIEW, EditorTab.PLACE)
         GaugeStyle.BUTTON -> listOf(EditorTab.BUTTON, EditorTab.PLACE)
         GaugeStyle.IMAGE -> listOf(EditorTab.IMAGE, EditorTab.PLACE)
+        GaugeStyle.POLY -> listOf(EditorTab.ITEM, EditorTab.SHAPE, EditorTab.IMAGE, EditorTab.PLACE)
     }
 
     /** 表示形式を変えたとき、開いていたタブが無くなっていれば最初のタブにする */

@@ -116,7 +116,13 @@ enum class GaugeStyle(val label: String) {
     BUTTON("ボタン"),
     /** 画像: 画像を置くだけ (項目の値は使わない) */
     IMAGE("画像"),
+    /** 折れ線メーター: 目盛りが折れ線 (角の位置を角度と距離で指定) に沿って並び、針がその上を動く (BMW のデジタルメーター風) */
+    POLY("折れ線メーター"),
 }
+
+/** 折れ線メーターの角: 中心から見た角度 (12 時 = 0°、時計回り) と距離 (枠の端 = 1。横は幅、縦は高さの半分が 1) */
+@Serializable
+data class PolyPoint(val angle: Float, val dist: Float)
 
 /** ライト連動で発光を切り替える方法 (車載ナビはライトを点けると画面を夜用にする) */
 enum class GlowLink(val label: String) {
@@ -392,6 +398,16 @@ data class GaugeDesign(
     val faceScale: Float = 1f,
     /** アナログ: 背景色の中心に空ける穴の大きさ (背景色の半径に対する比率、0 = 穴なし) */
     val faceHole: Float = 0f,
+    /** 折れ線メーターの角 (始点から順に)。null = 「BMW 風 (左)」 */
+    val polyPoints: List<PolyPoint>? = null,
+    /** 折れ線メーター: 角の丸め (メーターの短い方の辺に対する比率) */
+    val polyRound: Float = 0.12f,
+    /** 折れ線メーター: 内側へ光る帯の幅 (メーターの短い方の辺に対する比率。0 = 帯なし) */
+    val polyBand: Float = 0.16f,
+    /** 折れ線メーター: 帯の明るさ */
+    val polyBandStrength: Float = 0.8f,
+    /** 折れ線メーター: 外枠の線の太さ (0 = 線なし) */
+    val polyLine: Float = 1f,
     /** 背景色 (メーターの背景・値テーブルの値の部分) の立体感: なし / 埋め込み / 浮き出し */
     val panelStyle: PanelStyle = PanelStyle.FLAT,
     /** 立体感の強さ (0〜1) */
@@ -646,12 +662,12 @@ val GaugeDesign.historyRetentionMs: Long
 /** 今の表示形式で背景画像を描くか */
 val GaugeStyle.drawsBackgroundImage: Boolean
     get() = this == GaugeStyle.ANALOG || this == GaugeStyle.BAR || this == GaugeStyle.DIGITAL || this == GaugeStyle.LAMP ||
-        this == GaugeStyle.BUTTON || this == GaugeStyle.IMAGE
+        this == GaugeStyle.BUTTON || this == GaugeStyle.IMAGE || this == GaugeStyle.POLY
 
 /** 発光の ON / OFF で別の色 (画像オブジェクトは画像、値テーブルは色と値の背景画像) を持てる表示形式 */
 val GaugeStyle.hasGlowOffDesign: Boolean
     get() = this == GaugeStyle.ANALOG || this == GaugeStyle.BAR || this == GaugeStyle.DIGITAL || this == GaugeStyle.IMAGE ||
-        this == GaugeStyle.TABLE
+        this == GaugeStyle.TABLE || this == GaugeStyle.POLY
 
 /** このメーターのデザインすべて (発光 OFF 用は色だけを使うので、画像・フォントは [design] のもの) */
 val GaugeConfig.designs: List<GaugeDesign> get() =

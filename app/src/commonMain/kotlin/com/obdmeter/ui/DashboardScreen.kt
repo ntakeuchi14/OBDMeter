@@ -1281,7 +1281,7 @@ internal fun solidAt(g: GaugeConfig, x: Float, y: Float, w: Float, h: Float): Bo
             inCircle(minOf(w, h) / 2)
         // ランプ・ボタンは玉がいつも見えている
         GaugeStyle.LAMP, GaugeStyle.BUTTON -> inCircle(minOf(w, h) * 0.42f) || (d.faceColor != null && inFace()) || d.backgroundImage != null
-        GaugeStyle.BAR, GaugeStyle.DIGITAL -> (d.faceColor != null && inFace()) || d.backgroundImage != null
+        GaugeStyle.BAR, GaugeStyle.DIGITAL, GaugeStyle.POLY -> (d.faceColor != null && inFace()) || d.backgroundImage != null
         // 値テーブルは背景が無ければ文字だけ。グラフ・変動監視は中で操作するので範囲全体
         GaugeStyle.TABLE -> d.tableValueImage != null || d.tableValueBg != null
         GaugeStyle.CHART, GaugeStyle.MONITOR -> true

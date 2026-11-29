@@ -192,8 +192,13 @@ fun GaugeSettingsDialog(
                                     style = draft.style,
                                     unsupported = false,
                                     // 発光 OFF 用を編集中は、ダッシュボードと同じく発光を止めて描く
-                                    look = shown.look(def).let { if (editingOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f) else it },
-                                    modifier = if (warpDrag) previewModifier.then(scaleWarpDrag(shown, def, ::update)) else previewModifier,
+                                    look = shown.look(def).let { if (editingOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f) else it }
+                                        .let { if (draft.style == GaugeStyle.POLY && EditorTabs.keepOrFirst(draft.style, tab) == EditorTab.SHAPE) it.copy(polyShowPoints = true) else it },
+                                    modifier = if (warpDrag) previewModifier.then(scaleWarpDrag(shown, def, ::update))
+                                        // 折れ線メーター: 「形・目盛り」タブでは、プレビューの角を指で動かせる
+                                        else if (draft.style == GaugeStyle.POLY && EditorTabs.keepOrFirst(draft.style, tab) == EditorTab.SHAPE)
+                                            previewModifier.then(polyPointDrag(shown, ::update))
+                                        else previewModifier,
                                     series = if (draft.style == GaugeStyle.CHART || draft.style == GaugeStyle.TABLE || draft.style == GaugeStyle.MONITOR) {
                                         chartSeries(draft, def, mapOf(def.key to (previewValue ?: 0.0)), catalog)
                                     } else emptyList(),
@@ -257,6 +262,7 @@ fun GaugeSettingsDialog(
                                 EditorTab.ITEM, EditorTab.ITEM_AXIS -> ItemTab(shown, catalog, ::update, ::setConfig, { showPicker = true },
                                     { showFallbackPicker = true }, { showChartPicker = true }, { showCapturePicker = true })
                                 EditorTab.SCALE -> ScaleTab(shown, def, ::update)
+                                EditorTab.SHAPE -> PolyTab(shown, def, ::update)
                                 EditorTab.BAR -> BarTab(shown, def, ::update)
                                 EditorTab.LAMP -> LampTab(shown, ::update, onPickFont)
                                 EditorTab.BUTTON -> ButtonTab(draft, ::update, { draft = it }, onPickFont)
@@ -2476,6 +2482,137 @@ private fun scaleWarpDrag(draft: GaugeConfig, def: com.obdmeter.core.PidDef, upd
                 val pos = positions(d, bounds)
                 pos[k] = posAt(change.position).coerceIn(pos[k - 1] + 0.01f, pos[k + 1] - 0.01f)
                 d.copy(scaleWarp = w.fromPositions(bounds, pos))
+            }
+        }
+    }
+}
+
+
+// ---------------------------------------------------------------------------
+// タブ: 形・目盛り (折れ線メーター)
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
+    val d = g.design
+    val shape = com.obdmeter.ui.gauges.PolyShape
+    val points = d.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points
+    Head("形 (折れ線)")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (pr in shape.Preset.entries) {
+            OutlinedButton(onClick = { update { it.copy(polyPoints = pr.points) } }) { Text(pr.label, fontSize = 13.sp) }
+        }
+    }
+    Hint("角は「角度:距離」を始点から順に並べます。角度は中心から見た方向 (12 時 = 0°、時計回り)、距離は枠の端 = 100% (横は幅、縦は高さの半分が 100%)。プレビューの角 (○) を指で動かしても変えられます。")
+    var typed by remember { mutableStateOf<Pair<List<com.obdmeter.data.PolyPoint>, String>?>(null) }
+    var text by remember(points) { mutableStateOf(typed?.takeIf { it.first == points }?.second ?: shape.format(points)) }
+    val parsed = shape.parse(text)
+    fun apply() { val p = parsed ?: return; typed = p to text; update { it.copy(polyPoints = p) } }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = text, onValueChange = { text = it },
+            label = { Text("角 (角度:距離%、カンマ区切り)") },
+            isError = parsed == null,
+            supportingText = { if (parsed == null) Text("「角度:距離」を 2 つ以上、カンマで区切って入れてください (例: -160:95, -100:80)", fontSize = 11.sp) },
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { apply() }),
+            modifier = Modifier.weight(1f),
+        )
+        FilledTonalButton(onClick = { apply() }, enabled = parsed != null) { Text("反映") }
+    }
+    SliderLine("角の丸め", d.polyRound * 100, 0f..50f, "%.0f%%") { v -> update { it.copy(polyRound = snap(v, 1f) / 100f) } }
+    SliderLine("外枠の線の太さ (0 = なし)", d.polyLine * 100, 0f..500f, "%.0f%%") { v -> update { it.copy(polyLine = snap(v, 10f) / 100f) } }
+    ColorLine("外枠の線・目盛りの色", d.tickColor, GaugeColors.Tick) { c -> update { it.copy(tickColor = c) } }
+
+    Head("光る帯")
+    SwitchLine("現在値までの帯を表示", null, d.showValueArc) { v -> update { it.copy(showValueArc = v) } }
+    SwitchLine("帯の全体を薄く表示", null, d.showTrack) { v -> update { it.copy(showTrack = v) } }
+    SliderLine("帯の幅 (0 = なし)", d.polyBand * 100, 0f..60f, "%.0f%%") { v -> update { it.copy(polyBand = snap(v, 1f) / 100f) } }
+    SliderLine("帯の明るさ", d.polyBandStrength * 100, 0f..200f, "%.0f%%") { v -> update { it.copy(polyBandStrength = snap(v, 5f) / 100f) } }
+    ColorLine("帯の色", d.color, GaugeColors.Accent, extra = listOf("オレンジ" to 0xFFFF6A1FL)) { c -> update { it.copy(color = c) } }
+    ColorLine("帯の全体の色 (既定 = 帯の色を薄く)", d.trackColor, Color.Transparent) { c -> update { it.copy(trackColor = c) } }
+
+    Head("目盛り")
+    SwitchLine("目盛りの線を表示", null, d.showTicks) { v -> update { it.copy(showTicks = v) } }
+    SwitchLine("目盛りの数字を表示", null, d.showLabels) { v -> update { it.copy(showLabels = v) } }
+    SwitchLine("主目盛りの数を自動で決める", null, d.majorDivisions == null) { auto ->
+        update { it.copy(majorDivisions = if (auto) null else 8) }
+    }
+    d.majorDivisions?.let { n ->
+        SliderLine("主目盛りの区間数", n.toFloat(), 1f..20f, "%.0f") { v -> update { it.copy(majorDivisions = v.roundToInt()) } }
+    }
+    SliderLine("小目盛り (主目盛りの間)", d.minorDivisions.toFloat(), 0f..9f, "%.0f") { v -> update { it.copy(minorDivisions = v.roundToInt()) } }
+    SliderLine("主目盛りの長さ", d.majorTickLength * 100, 20f..300f, "%.0f%%") { v -> update { it.copy(majorTickLength = snap(v, 5f) / 100f) } }
+    if (d.minorDivisions > 0) {
+        SliderLine("小目盛りの長さ", d.minorTickLength * 100, 20f..300f, "%.0f%%") { v -> update { it.copy(minorTickLength = snap(v, 5f) / 100f) } }
+    }
+    ColorLine("数字の色", d.labelColor, GaugeColors.SubText) { c -> update { it.copy(labelColor = c) } }
+    SliderLine("数字の大きさ", d.labelSize * 100, 40f..250f, "%.0f%%") { v -> update { it.copy(labelSize = snap(v, 5f) / 100f) } }
+    SliderLine("数字と目盛りの距離", d.labelGap * 1000, -50f..150f, "%+.0f") { v -> update { it.copy(labelGap = snap(v, 5f) / 1000f) } }
+    SliderLine("目盛り・文字の発光 (0 = なし)", d.scaleGlow * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(scaleGlow = snap(v, 5f) / 100f) } }
+    if (def != null) ScaleWarpSection(d, def, update)
+
+    Head("針")
+    SwitchLine("針を表示", null, d.showNeedle) { v -> update { it.copy(showNeedle = v) } }
+    if (d.showNeedle) {
+        Hint("針は折れ線の上の現在値の位置から、針の向きの中心へ向かって伸びます。")
+        ColorLine("針の色", d.needleColor, GaugeColors.Text, extra = listOf("オレンジ" to 0xFFFF8A3DL)) { c -> update { it.copy(needleColor = c) } }
+        SliderLine("針の長さ", d.needleLength * 100, 10f..300f, "%.0f%%") { v -> update { it.copy(needleLength = snap(v, 5f) / 100f) } }
+        SliderLine("針の太さ", d.needleWidth * 100, 20f..400f, "%.0f%%") { v -> update { it.copy(needleWidth = snap(v, 5f) / 100f) } }
+        SliderLine("針の発光 (0 = なし)", d.needleGlow * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(needleGlow = snap(v, 5f) / 100f) } }
+    }
+    Head("針・目盛りの向きの中心")
+    Hint("針はこの点の方を向きます。目盛りと帯は、折れ線のこの点の側 (内側) に描きます。")
+    SliderLine("横 (メーターの幅に対して)", d.pivotX * 100, -50f..50f, "%+.0f%%") { v -> update { it.copy(pivotX = snap(v, 1f) / 100f) } }
+    SliderLine("縦 (メーターの高さに対して)", d.pivotY * 100, -50f..50f, "%+.0f%%") { v -> update { it.copy(pivotY = snap(v, 1f) / 100f) } }
+
+    Head("レッドゾーン")
+    SwitchLine("レッドゾーンを表示", "外枠の線の上に太く描きます", d.showRedZone) { v -> update { it.copy(showRedZone = v) } }
+    if (d.showRedZone) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("開始", d.redZoneFrom, null, g.id to g.pidKey, Modifier.weight(1f)) { v -> update { it.copy(redZoneFrom = v) } }
+            NumberField("終了", d.redZoneTo, null, g.id to g.pidKey, Modifier.weight(1f)) { v -> update { it.copy(redZoneTo = v) } }
+        }
+        ColorLine("レッドゾーンの色", d.redZoneColor, GaugeColors.WarnZone) { c -> update { it.copy(redZoneColor = c) } }
+    }
+    Head("背景")
+    ColorLine("メーターの背景色 (既定 = なし)", d.faceColor, Color.Transparent) { c -> update { it.copy(faceColor = c) } }
+}
+
+/** プレビューの折れ線メーターで、角を指でつまんで動かす */
+@Composable
+private fun polyPointDrag(draft: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Unit): Modifier {
+    val cur by rememberUpdatedState(draft)
+    val shape = com.obdmeter.ui.gauges.PolyShape
+    return Modifier.pointerInput(Unit) {
+        var idx = -1
+        fun pts() = cur.design.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points
+        // GaugeCard の余白 (カードあり 8dp・なし 2dp) を除いた枠
+        fun frame(): Triple<Offset, Float, Float> {
+            val pad = (if (cur.design.showCard) 8.dp else 2.dp).toPx()
+            return Triple(Offset(size.width / 2f, size.height / 2f), size.width - pad * 2, size.height - pad * 2)
+        }
+        detectDragGestures(
+            onDragStart = { o ->
+                val (c, w, h) = frame()
+                val list = pts()
+                idx = list.indices.minByOrNull { i -> shape.toXY(list[i]).let { (x, y) -> (Offset(c.x + x * w / 2f, c.y + y * h / 2f) - o).getDistance() } }
+                    ?.takeIf { i -> shape.toXY(list[i]).let { (x, y) -> (Offset(c.x + x * w / 2f, c.y + y * h / 2f) - o).getDistance() } < kotlin.math.min(w, h) * 0.15f }
+                    ?: -1
+            },
+            onDragEnd = { idx = -1 },
+            onDragCancel = { idx = -1 },
+        ) { change, _ ->
+            if (idx < 0) return@detectDragGestures
+            change.consume()
+            val (c, w, h) = frame()
+            val p = change.position
+            val k = idx
+            update { d ->
+                val list = (d.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points).toMutableList()
+                if (k >= list.size) return@update d
+                list[k] = shape.fromXY(((p.x - c.x) / (w / 2f)).coerceIn(-1.5f, 1.5f), ((p.y - c.y) / (h / 2f)).coerceIn(-1.5f, 1.5f))
+                d.copy(polyPoints = list)
             }
         }
     }

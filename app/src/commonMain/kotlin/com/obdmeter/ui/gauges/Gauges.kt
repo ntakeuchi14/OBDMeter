@@ -157,6 +157,13 @@ data class GaugeLook(
     val faceColor: Color? = null,
     val faceScale: Float = 1f,
     val faceHole: Float = 0f,
+    val polyPoints: List<com.obdmeter.data.PolyPoint> = emptyList(),
+    val polyRound: Float = 0.12f,
+    val polyBand: Float = 0.16f,
+    val polyBandStrength: Float = 0.8f,
+    val polyLine: Float = 1f,
+    /** 折れ線メーター: 角に印を出す (編集画面のプレビューで角を動かすとき) */
+    val polyShowPoints: Boolean = false,
     val panelStyle: com.obdmeter.data.PanelStyle = com.obdmeter.data.PanelStyle.FLAT,
     val panelDepth: Float = 0.6f,
     val panelGloss: Boolean = false,
@@ -314,7 +321,7 @@ internal fun DrawScope.drawObjectShadow(style: GaugeStyle, look: GaugeLook) {
                 val fr = if (look.ring == RingStyle.NONE && look.faceColor != null) d / 2 * look.faceScale else d / 2
                 path.addOval(androidx.compose.ui.geometry.Rect(inner.center, fr))
             }
-            GaugeStyle.BAR, GaugeStyle.DIGITAL, GaugeStyle.LAMP, GaugeStyle.BUTTON -> {
+            GaugeStyle.BAR, GaugeStyle.DIGITAL, GaugeStyle.LAMP, GaugeStyle.BUTTON, GaugeStyle.POLY -> {
                 if (look.faceColor == null) return
                 val sc = look.faceScale
                 val sz = androidx.compose.ui.geometry.Size(inner.width * sc, inner.height * sc)
@@ -472,6 +479,7 @@ fun GaugeCard(
                 series.ifEmpty { listOf(ChartSeries(def, value)) }, look, fonts, interactive, Modifier.fillMaxSize(), historySlot,
             )
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
+            GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts)
         }
     }
 }
@@ -513,7 +521,7 @@ private fun rememberDisplayValue(def: PidDef, value: Double?, smoothing: Float =
 
 
 @Composable
-private fun animated(def: PidDef, value: Double?, smoothing: Float = 0.5f): Float {
+internal fun animated(def: PidDef, value: Double?, smoothing: Float = 0.5f): Float {
     // 値が一瞬途切れても針を 0 に戻さず、最後の位置で止めておく (ちらつき防止)
     val last = remember { floatArrayOf(0f) }
     val target = value?.let { fraction(def, it) }?.also { last[0] = it } ?: last[0]
