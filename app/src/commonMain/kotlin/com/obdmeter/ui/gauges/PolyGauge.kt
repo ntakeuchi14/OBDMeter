@@ -194,15 +194,16 @@ fun PolyGauge(
 
         // 帯: 折れ線から内側へ、だんだん薄くなる光 (全体は薄く、現在値まではメーターの色で)
         val band = d * look.polyBand
-        val layers = 10
+        // 層を細かく重ねて、なめらかに薄くする
+        val layers = 24
         val step = band / layers
         fun drawBand(t0: Float, t1: Float, color: Color, strength: Float) {
             if (t1 <= t0 || band <= 0f) return
             for (k in 0 until layers) {
-                val a = (1f - k / layers.toFloat()).let { it * it } * strength
-                if (a <= 0.003f) continue
+                val a = (1f - k / layers.toFloat()).let { it * it } * strength * 0.45f
+                if (a <= 0.002f) continue
                 drawPath(path(tr.points(t0, t1, step * (k + 0.5f), aim)), color.copy(alpha = (color.alpha * a).coerceIn(0f, 1f)),
-                    style = Stroke(step * 1.3f, join = StrokeJoin.Round))
+                    style = Stroke(step * 2.2f, join = StrokeJoin.Round))
             }
         }
         val accent = if (warn) GaugeColors.Warn else look.accent
@@ -243,7 +244,11 @@ fun PolyGauge(
             }
         }
         if (look.showLabels) {
+            // 最大値が切れ目に来ないとき、最大値の数字と近すぎる 1 つ前の数字は出さない (最大値の数字は残す)
+            val regular = scale.values(def.max)
+            val skip = if (majors.size > regular.size && regular.isNotEmpty() && def.max - regular.last() < scale.step * 0.5) regular.last() else null
             for (v in majors) {
+                if (v == skip) continue
                 val (p, dir) = tr.at(wf(v))
                 val n = PolyShape.normal(p, dir, aim)
                 val r = (if (look.showTicks) majorLen else d * 0.03f) + labelSize * 0.75f + d * look.labelGap
