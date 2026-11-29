@@ -85,7 +85,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
         controlsVisible = left > 0
         if (left > 0) { kotlinx.coroutines.delay(left); controlsVisible = false }
     }
-    val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings, look.mapLabels)
+    val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings)
     Box(
         modifier.then(
             // 2 本指: つまむとズーム、上下になぞると傾き (1 本指はダッシュボードのタップなどに任せる)

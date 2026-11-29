@@ -422,8 +422,6 @@ data class GaugeDesign(
     val mapType: String = "NORMAL",
     /** 建物を立体で表示 */
     val mapBuildings: Boolean = true,
-    /** 地名 (道路名・地名などの文字) を表示 (地図・地形のとき。航空写真は種類で決まる) */
-    val mapLabels: Boolean = true,
     /** 背景画像の明るさ (0 = そのまま、-1 = 真っ黒〜+1 = 真っ白) */
     val imageBrightness: Float = 0f,
     /** 背景画像のコントラスト (1 = そのまま、0 = 灰色一色〜2 = 2 倍) */

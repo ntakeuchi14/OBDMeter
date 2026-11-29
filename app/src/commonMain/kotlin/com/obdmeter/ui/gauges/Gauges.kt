@@ -301,7 +301,6 @@ data class GaugeLook(
     val mapTraffic: Boolean = false,
     val mapType: String = "NORMAL",
     val mapBuildings: Boolean = true,
-    val mapLabels: Boolean = true,
     val imageBrightness: Float = 0f,
     val imageContrast: Float = 1f,
     val showCard: Boolean = true,

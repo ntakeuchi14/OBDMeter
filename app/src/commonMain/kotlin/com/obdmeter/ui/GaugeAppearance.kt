@@ -246,7 +246,6 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         mapTraffic = mapTraffic,
         mapType = mapType,
         mapBuildings = mapBuildings,
-        mapLabels = mapLabels,
         imageBrightness = imageBrightness.coerceIn(-1f, 1f),
         imageContrast = imageContrast.coerceIn(0f, 2f),
         valueFont = valueFont,

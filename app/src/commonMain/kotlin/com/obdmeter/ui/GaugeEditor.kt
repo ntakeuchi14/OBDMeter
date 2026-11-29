@@ -2671,7 +2671,7 @@ private fun MapTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Uni
         SliderLine("ズーム (大きいほど拡大)", d.mapZoom, 10f..20f, "%.1f") { v -> update { it.copy(mapZoom = snap(v * 10f, 5f) / 10f) } }
         SliderLine("傾き (0 = 真上から)", d.mapTilt, 0f..60f, "%.0f°") { v -> update { it.copy(mapTilt = snap(v, 5f)) } }
     }
-    SwitchLine("地図をタップしたらボタンを出す", "「＋」「－」「傾」(真上 → 斜め → 強めの斜め) と「自動」のボタンを 4 秒出します", d.mapControls) { v -> update { it.copy(mapControls = v) } }
+    SwitchLine("地図をタップしたらボタンを出す", "上の真ん中に「＋」「－」「傾」(真上 → 斜め → 強めの斜め) と「自動」のボタンを 4 秒出します", d.mapControls) { v -> update { it.copy(mapControls = v) } }
     Hint("2 本指でつまむとズーム、2 本指で上下になぞると傾きが変わります。")
     SliderLine("さわらなくなってから元に戻すまで (0 = 戻さない)", d.mapOverrideSec, 0f..60f, "%.0f 秒") { v -> update { it.copy(mapOverrideSec = snap(v, 1f)) } }
 
