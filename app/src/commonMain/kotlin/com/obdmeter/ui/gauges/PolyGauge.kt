@@ -30,8 +30,8 @@ import kotlin.math.sqrt
 internal object PolyShape {
     /** よく使う形 */
     enum class Preset(val label: String, val xy: List<Pair<Float, Float>>) {
-        BMW_LEFT("BMW 風 (左・速度)", listOf(-0.2f to 0.92f, -0.62f to 0.8f, -0.8f to 0.05f, -0.1f to -0.8f, 0.92f to -0.95f)),
-        BMW_RIGHT("BMW 風 (右・回転)", listOf(0.2f to 0.92f, 0.62f to 0.8f, 0.8f to 0.05f, 0.1f to -0.8f, -0.92f to -0.95f)),
+        BMW_LEFT("BMW 風 (左・速度)", listOf(-0.2f to 0.95f, -0.65f to 0.8f, -0.9f to 0.05f, -0.15f to -0.85f, 0.95f to -0.98f)),
+        BMW_RIGHT("BMW 風 (右・回転)", listOf(0.2f to 0.95f, 0.65f to 0.8f, 0.9f to 0.05f, 0.15f to -0.85f, -0.95f to -0.98f)),
         HEXAGON("六角形", listOf(-0.45f to 0.9f, -0.95f to 0f, -0.45f to -0.9f, 0.45f to -0.9f, 0.95f to 0f, 0.45f to 0.9f)),
         ARCH("台形", listOf(-0.95f to 0.85f, -0.6f to -0.8f, 0.6f to -0.8f, 0.95f to 0.85f)),
         LINE("横一直線", listOf(-0.95f to 0.3f, 0.95f to 0.3f)),
@@ -124,9 +124,24 @@ internal object PolyShape {
         return if (n.x * to.x + n.y * to.y >= 0f) n else -n
     }
 
+    /**
+     * 角の位置 x・y (枠の端 = ±1) に掛ける長さ (横, 縦)。線・目盛りが枠からはみ出さないよう少し内側に寄せ、
+     * 角が枠の外 (距離 100% 超え) にあるときは形を保ったまま全体を縮めて枠に収める
+     */
+    fun half(points: List<PolyPoint>, w: Float, h: Float, d: Float): Pair<Float, Float> {
+        val inset = d * 0.04f
+        val hw = (w / 2f - inset).coerceAtLeast(1f)
+        val hh = (h / 2f - inset).coerceAtLeast(1f)
+        var mx = 0f; var my = 0f
+        for (p in points) { val (x, y) = toXY(p); mx = max(mx, kotlin.math.abs(x)); my = max(my, kotlin.math.abs(y)) }
+        val k = min(1f, min(if (mx > 0f) 1f / mx else 1f, if (my > 0f) 1f / my else 1f))
+        return hw * k to hh * k
+    }
+
     /** 枠 ([w]×[h]、中心 [c]) の中の折れ線。[round] は角の丸め (短い方の辺の長さ [d] に対する比率) */
     fun track(points: List<PolyPoint>, round: Float, c: Offset, w: Float, h: Float, d: Float): Track {
-        val v = points.map { p -> toXY(p).let { (x, y) -> Offset(c.x + x * w / 2f, c.y + y * h / 2f) } }
+        val (hx, hy) = half(points, w, h, d)
+        val v = points.map { p -> toXY(p).let { (x, y) -> Offset(c.x + x * hx, c.y + y * hy) } }
         val pts = ArrayList<Offset>()
         if (v.isEmpty()) return Track(floatArrayOf(c.x, c.x), floatArrayOf(c.y, c.y), floatArrayOf(0f, 0f))
         pts += v[0]
@@ -258,9 +273,10 @@ fun PolyGauge(
 
         // 編集中: 角と針の向きの中心に印
         if (look.polyShowPoints) {
+            val (hx, hy) = PolyShape.half(look.polyPoints, w, h, d)
             for (p in look.polyPoints) {
                 val (x, y) = PolyShape.toXY(p)
-                val o = Offset(c.x + x * w / 2f, c.y + y * h / 2f)
+                val o = Offset(c.x + x * hx, c.y + y * hy)
                 drawCircle(Color.White.copy(alpha = 0.85f), d * 0.025f, o, style = Stroke(d * 0.006f))
                 drawCircle(Color(0xFF2F9BFF).copy(alpha = 0.6f), d * 0.018f, o)
             }

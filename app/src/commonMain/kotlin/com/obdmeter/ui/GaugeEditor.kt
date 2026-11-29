@@ -2596,8 +2596,10 @@ private fun polyPointDrag(draft: GaugeConfig, update: ((GaugeDesign) -> GaugeDes
             onDragStart = { o ->
                 val (c, w, h) = frame()
                 val list = pts()
-                idx = list.indices.minByOrNull { i -> shape.toXY(list[i]).let { (x, y) -> (Offset(c.x + x * w / 2f, c.y + y * h / 2f) - o).getDistance() } }
-                    ?.takeIf { i -> shape.toXY(list[i]).let { (x, y) -> (Offset(c.x + x * w / 2f, c.y + y * h / 2f) - o).getDistance() } < kotlin.math.min(w, h) * 0.15f }
+                val (hx, hy) = shape.half(list, w, h, kotlin.math.min(w, h))
+                fun at(i: Int) = shape.toXY(list[i]).let { (x, y) -> Offset(c.x + x * hx, c.y + y * hy) }
+                idx = list.indices.minByOrNull { i -> (at(i) - o).getDistance() }
+                    ?.takeIf { i -> (at(i) - o).getDistance() < kotlin.math.min(w, h) * 0.15f }
                     ?: -1
             },
             onDragEnd = { idx = -1 },
@@ -2611,7 +2613,9 @@ private fun polyPointDrag(draft: GaugeConfig, update: ((GaugeDesign) -> GaugeDes
             update { d ->
                 val list = (d.polyPoints?.takeIf { it.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points).toMutableList()
                 if (k >= list.size) return@update d
-                list[k] = shape.fromXY(((p.x - c.x) / (w / 2f)).coerceIn(-1.5f, 1.5f), ((p.y - c.y) / (h / 2f)).coerceIn(-1.5f, 1.5f))
+                // 今の縮め具合のまま位置を戻す (枠の外へは出さない)
+                val (hx, hy) = shape.half(list, w, h, kotlin.math.min(w, h))
+                list[k] = shape.fromXY(((p.x - c.x) / hx).coerceIn(-1f, 1f), ((p.y - c.y) / hy).coerceIn(-1f, 1f))
                 d.copy(polyPoints = list)
             }
         }
