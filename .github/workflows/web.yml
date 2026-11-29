@@ -43,8 +43,14 @@ jobs:
           ls -la $F
 
       - name: Build web app (WebAssembly)
+        env:
+          MAPS_JS_API_KEY: ${{ secrets.MAPS_JS_API_KEY }}
+          MAPS_API_KEY: ${{ secrets.MAPS_API_KEY }}
         run: |
           sed -i "s/__VERSION__/web-${GITHUB_RUN_NUMBER}/" app/src/wasmJsMain/resources/index.html
+          # 地図オブジェクトの Google マップ (JavaScript API) のキー。Web 用 (HTTP リファラーで制限) が無ければ Android と同じキー
+          KEY="${MAPS_JS_API_KEY:-$MAPS_API_KEY}"
+          if [ -n "$KEY" ]; then sed -i "s/__MAPS_KEY__/${KEY}/g" app/src/wasmJsMain/resources/index.html; fi
           chmod +x gradlew
           set -o pipefail
           ./gradlew --no-daemon :app:wasmJsBrowserDistribution 2>&1 | tee build.log

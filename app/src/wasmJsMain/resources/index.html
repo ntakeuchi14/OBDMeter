@@ -11,12 +11,15 @@
     </style>
     <script>
         window.OBDMETER_VERSION = '__VERSION__';
+        // 地図オブジェクトの Google マップ (JavaScript API) のキー (ビルド時に GitHub の Secrets から入れる)
+        window.OBDMETER_MAPS_KEY = '__MAPS_KEY__'.indexOf('__') === 0 ? '' : '__MAPS_KEY__';
         // ブラウザーの言語設定が Intl で読めない形式 (例: en-US@posix) だと画面が出ないので、日本語にしておく
         try { new Intl.Locale(navigator.language); } catch (e) {
             Object.defineProperty(navigator, 'language', { get: function () { return 'ja-JP'; } });
             Object.defineProperty(navigator, 'languages', { get: function () { return ['ja-JP']; } });
         }
     </script>
+    <script type="application/javascript" src="obdmap.js"></script>
     <script type="application/javascript" src="obdmeter.js"></script>
 </head>
 <body>
