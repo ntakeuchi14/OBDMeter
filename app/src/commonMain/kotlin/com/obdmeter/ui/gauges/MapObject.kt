@@ -85,7 +85,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
         controlsVisible = left > 0
         if (left > 0) { kotlinx.coroutines.delay(left); controlsVisible = false }
     }
-    val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings)
+    val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings, look.mapLabels)
     Box(
         modifier.then(
             // 2 本指: つまむとズーム、上下になぞると傾き (1 本指はダッシュボードのタップなどに任せる)
@@ -143,7 +143,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
             drawPath(arrow, Color.White, style = Stroke(r * 0.12f))
         }
         if (controlsVisible) {
-            Column(Modifier.align(Alignment.CenterEnd).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MapButton("＋") { val (z, t) = current(); set(z + 1f, t) }
                 MapButton("－") { val (z, t) = current(); set(z - 1f, t) }
                 // 傾き: 真上 → 斜め → 強めの斜め
