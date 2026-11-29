@@ -76,6 +76,8 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         majorTickLength = majorTickLength.coerceIn(0.2f, 4f),
         minorTickLength = minorTickLength.coerceIn(0.2f, 4f),
         labelGap = labelGap.coerceIn(-0.1f, 0.3f),
+        labelAngleOffset = labelAngleOffset.coerceIn(-30f, 30f),
+        labelThin = labelThin,
         showLabels = showLabels,
         tickRadius = tickRadius.coerceIn(0.3f, 2f),
         tickColor = tickColor.color(GaugeColors.Tick),

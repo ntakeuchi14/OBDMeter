@@ -701,6 +701,14 @@ private fun ScaleTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((G
             update { it.copy(minorTickLength = snap(v, 5f) / 100f) }
         }
     }
+    SliderLine("数字を目盛りに沿ってずらす (+ = 値の大きい側)", d.labelAngleOffset, -15f..15f, "%+.1f°") { v ->
+        update { it.copy(labelAngleOffset = snap(v, 0.5f)) }
+    }
+    if (d.scaleWarp != null) {
+        SwitchLine("狭い区間の数字を間引く", "OFF にすると、可変間隔で狭くした区間の数字も全部出します (重なるときは「数字の大きさ」やずらす角度で調整)", d.labelThin) { v ->
+            update { it.copy(labelThin = v) }
+        }
+    }
     SliderLine("数字と目盛りの距離", d.labelGap * 1000, -50f..150f, "%+.0f") { v ->
         update { it.copy(labelGap = snap(v, 5f) / 1000f) }
     }

@@ -237,6 +237,10 @@ data class GaugeDesign(
     val minorTickLength: Float = 1f,
     /** アナログ: 数字と目盛りの距離の増減 (直径に対する比率、標準 = 0) */
     val labelGap: Float = 0f,
+    /** 目盛りの数字を目盛りに沿ってずらす角度 (度。+ = 値の大きい側)。主目盛りの線と重ならないようにする */
+    val labelAngleOffset: Float = 0f,
+    /** 可変間隔で狭くした区間の、近すぎる数字を間引く (false = 全部出す) */
+    val labelThin: Boolean = true,
     val showLabels: Boolean = true,
     /** 目盛りを描く位置 (外周 = 1.0)。背景画像の枠の内側に合わせる */
     val tickRadius: Float = 1f,
