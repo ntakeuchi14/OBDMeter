@@ -418,7 +418,7 @@ data class GaugeDesign(
     val mapControls: Boolean = true,
     /** 渋滞情報 (交通状況) を重ねる */
     val mapTraffic: Boolean = false,
-    /** 地図の種類 (NORMAL / SATELLITE / HYBRID / TERRAIN) */
+    /** 地図の種類 (PLAIN = 地図 (地名なし) / NORMAL = 地図 + 地名 / SATELLITE / HYBRID / TERRAIN) */
     val mapType: String = "NORMAL",
     /** 建物を立体で表示 */
     val mapBuildings: Boolean = true,

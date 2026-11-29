@@ -113,7 +113,13 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
             "TERRAIN" -> GoogleMap.MAP_TYPE_TERRAIN
             else -> GoogleMap.MAP_TYPE_NORMAL
         }
-        m.setMapStyle(if (dark && options.type == "NORMAL") MapStyleOptions(DARK_STYLE) else null)
+        // 地図 (地名なし) は文字を消す。暗い配色は地図のときだけ
+        val plain = options.type == "PLAIN"
+        val styles = listOfNotNull(
+            DARK_STYLE.takeIf { dark && (options.type == "NORMAL" || plain) },
+            NO_LABELS_STYLE.takeIf { plain },
+        )
+        m.setMapStyle(if (styles.isEmpty()) null else MapStyleOptions("[" + styles.joinToString(",") { it.trim().removePrefix("[").removeSuffix("]") } + "]"))
         m.isTrafficEnabled = options.traffic
         m.isBuildingsEnabled = options.buildings
     }
@@ -190,3 +196,6 @@ private const val DARK_STYLE = """[
 {"featureType":"water","elementType":"geometry","stylers":[{"color":"#0e1a26"}]},
 {"featureType":"landscape.man_made","elementType":"geometry","stylers":[{"color":"#232a31"}]}
 ]"""
+
+/** 地名・道路名などの文字を消す */
+private const val NO_LABELS_STYLE = """[{"elementType":"labels","stylers":[{"visibility":"off"}]}]"""

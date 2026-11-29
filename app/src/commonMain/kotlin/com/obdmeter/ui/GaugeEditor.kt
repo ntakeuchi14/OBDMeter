@@ -2677,11 +2677,11 @@ private fun MapTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Uni
 
     Head("地図の種類・レイヤ")
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        for ((key, label) in listOf("NORMAL" to "地図", "SATELLITE" to "航空写真", "HYBRID" to "航空写真 + 地名", "TERRAIN" to "地形")) {
+        for ((key, label) in listOf("PLAIN" to "地図", "NORMAL" to "地図 + 地名", "SATELLITE" to "航空写真", "HYBRID" to "航空写真 + 地名", "TERRAIN" to "地形")) {
             FilterChip(d.mapType == key, { update { it.copy(mapType = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
         }
     }
-    if (d.mapType == "NORMAL") SwitchLine("暗い配色", "夜やダッシュボード向けの暗い地図にします", d.mapDark) { v -> update { it.copy(mapDark = v) } }
+    if (d.mapType == "NORMAL" || d.mapType == "PLAIN") SwitchLine("暗い配色", "夜やダッシュボード向けの暗い地図にします", d.mapDark) { v -> update { it.copy(mapDark = v) } }
     SwitchLine("渋滞情報 (交通状況)", "道路を混み具合で色分けします", d.mapTraffic) { v -> update { it.copy(mapTraffic = v) } }
     SwitchLine("建物を立体で表示", "拡大して傾けたときに建物を立体で見せます", d.mapBuildings) { v -> update { it.copy(mapBuildings = v) } }
 
