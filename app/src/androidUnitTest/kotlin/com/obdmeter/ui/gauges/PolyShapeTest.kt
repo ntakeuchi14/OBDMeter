@@ -29,10 +29,13 @@ class PolyShapeTest {
 
     @Test
     fun trackFollowsLength() {
-        // 横一直線 (左 → 右) は、割合がそのまま横の位置になる
+        // 横一直線 (左 → 右) は、割合がそのまま横の位置になる (枠から 4% 内側に寄せる)
         val tr = PolyShape.track(listOf(PolyShape.fromXY(-1f, 0f), PolyShape.fromXY(1f, 0f)), 0f, Offset(100f, 50f), 200f, 100f, 100f)
-        assertEquals(200f, tr.total, 0.5f)
-        assertEquals(50f, tr.at(0.25f).first.x, 0.5f)
+        assertEquals(192f, tr.total, 0.5f)
+        assertEquals(52f, tr.at(0.25f).first.x, 0.5f)
+        // 枠の外の角があれば全体を縮めて収める
+        val (hx, _) = PolyShape.half(listOf(PolyShape.fromXY(-2f, 0f), PolyShape.fromXY(1f, 0f)), 200f, 100f, 100f)
+        assertEquals(48f, hx, 0.5f)
         // 向きの中心が下なら、法線は下向き
         val (p, dir) = tr.at(0.5f)
         assertEquals(1f, PolyShape.normal(p, dir, Offset(100f, 90f)).y, 0.01f)
