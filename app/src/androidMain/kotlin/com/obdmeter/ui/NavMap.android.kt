@@ -45,8 +45,10 @@ import com.google.android.gms.maps.model.MapStyleOptions
 
 /** Google マップ (現在地を中心に、進行方向が上)。操作はできない (ダッシュボードの表示用) */
 @Composable
-actual fun NavMap(zoom: Float, tilt: Float, dark: Boolean, modifier: Modifier) {
+actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any, modifier: Modifier) {
+    val dark = options.dark
     val context = LocalContext.current
+    val cameraFor by androidx.compose.runtime.rememberUpdatedState(camera)
     val apiKey = remember { mapsApiKey(context) }
     if (apiKey.isBlank()) {
         Notice(modifier, dark, "Google マップの API キーが設定されていません")
@@ -68,7 +70,10 @@ actual fun NavMap(zoom: Float, tilt: Float, dark: Boolean, modifier: Modifier) {
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     val mapView = remember {
-        MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)).apply { onCreate(null) }
+        // タッチは受け取らない (地図の上・下のメーターのタップ、2 本指の操作はダッシュボード側で扱う)
+        object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)) {
+            override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
+        }.apply { onCreate(null) }
     }
     var map by remember { mutableStateOf<GoogleMap?>(null) }
     DisposableEffect(lifecycle, mapView) {
@@ -99,10 +104,24 @@ actual fun NavMap(zoom: Float, tilt: Float, dark: Boolean, modifier: Modifier) {
             map = m
         }
     }
-    LaunchedEffect(map, dark) { map?.setMapStyle(if (dark) MapStyleOptions(DARK_STYLE) else null) }
-    LaunchedEffect(map, location, bearing, zoom, tilt) {
+    // 配色・レイヤ
+    LaunchedEffect(map, options) {
+        val m = map ?: return@LaunchedEffect
+        m.mapType = when (options.type) {
+            "SATELLITE" -> GoogleMap.MAP_TYPE_SATELLITE
+            "HYBRID" -> GoogleMap.MAP_TYPE_HYBRID
+            "TERRAIN" -> GoogleMap.MAP_TYPE_TERRAIN
+            else -> GoogleMap.MAP_TYPE_NORMAL
+        }
+        m.setMapStyle(if (dark && options.type == "NORMAL") MapStyleOptions(DARK_STYLE) else null)
+        m.isTrafficEnabled = options.traffic
+        m.isBuildingsEnabled = options.buildings
+    }
+    LaunchedEffect(map, location, bearing, cameraKey) {
         val m = map ?: return@LaunchedEffect
         val l = location ?: return@LaunchedEffect
+        val speed = if (l.hasSpeed()) l.speed * 3.6f else null
+        val (zoom, tilt) = cameraFor(speed)
         val pos = CameraPosition(LatLng(l.latitude, l.longitude), zoom, tilt, bearing)
         m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 600, null)
     }

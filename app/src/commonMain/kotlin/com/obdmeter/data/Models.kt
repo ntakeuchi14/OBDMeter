@@ -402,6 +402,26 @@ data class GaugeDesign(
     val mapArrowColor: Long? = null,
     /** 現在地の矢印の大きさ */
     val mapArrowSize: Float = 1f,
+    /** 速度に合わせてズーム・傾きを自動で変える (false = [mapZoom]・[mapTilt] のまま) */
+    val mapAuto: Boolean = true,
+    /** 自動: 遅いとき (この速度 km/h 以下) のズーム・傾き */
+    val mapSlowSpeed: Float = 30f,
+    val mapSlowZoom: Float = 17f,
+    val mapSlowTilt: Float = 0f,
+    /** 自動: 速いとき (この速度 km/h 以上) のズーム・傾き。間はなめらかにつなぐ */
+    val mapFastSpeed: Float = 80f,
+    val mapFastZoom: Float = 14.5f,
+    val mapFastTilt: Float = 45f,
+    /** 地図のタップで出すボタン・2 本指の操作で変えたズーム・傾きを、さわらなくなってから元 (自動・設定の値) に戻すまでの秒数 (0 = 戻さない) */
+    val mapOverrideSec: Float = 10f,
+    /** 地図をタップしたらズーム・傾きのボタンを出す */
+    val mapControls: Boolean = true,
+    /** 渋滞情報 (交通状況) を重ねる */
+    val mapTraffic: Boolean = false,
+    /** 地図の種類 (NORMAL / SATELLITE / HYBRID / TERRAIN) */
+    val mapType: String = "NORMAL",
+    /** 建物を立体で表示 */
+    val mapBuildings: Boolean = true,
     /** 背景画像の明るさ (0 = そのまま、-1 = 真っ黒〜+1 = 真っ白) */
     val imageBrightness: Float = 0f,
     /** 背景画像のコントラスト (1 = そのまま、0 = 灰色一色〜2 = 2 倍) */

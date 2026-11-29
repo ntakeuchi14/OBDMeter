@@ -2657,9 +2657,33 @@ private fun MapTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Uni
     Head("地図")
     Hint("現在地を中心に、進行方向が上になるように地図が回ります (カーナビと同じ)。地図は Android 版だけで表示します。" +
         "はじめて表示するときに位置情報の許可を求めます。")
-    SliderLine("ズーム (大きいほど拡大)", d.mapZoom, 10f..20f, "%.1f") { v -> update { it.copy(mapZoom = snap(v * 10f, 5f) / 10f) } }
-    SliderLine("傾き (0 = 真上から)", d.mapTilt, 0f..60f, "%.0f°") { v -> update { it.copy(mapTilt = snap(v, 5f)) } }
-    SwitchLine("暗い配色", "夜やダッシュボード向けの暗い地図にします", d.mapDark) { v -> update { it.copy(mapDark = v) } }
+    Head("ズーム・傾き")
+    SwitchLine("速度に合わせて自動で変える", "遅いときは拡大して真上から、速いときは広い範囲を斜めから見せます (カーナビと同じ)", d.mapAuto) { v -> update { it.copy(mapAuto = v) } }
+    if (d.mapAuto) {
+        SliderLine("遅いとき (この速度以下)", d.mapSlowSpeed, 0f..100f, "%.0f km/h") { v -> update { it.copy(mapSlowSpeed = snap(v, 5f)) } }
+        SliderLine("　ズーム", d.mapSlowZoom, 10f..20f, "%.1f") { v -> update { it.copy(mapSlowZoom = snap(v * 10f, 5f) / 10f) } }
+        SliderLine("　傾き", d.mapSlowTilt, 0f..60f, "%.0f°") { v -> update { it.copy(mapSlowTilt = snap(v, 5f)) } }
+        SliderLine("速いとき (この速度以上)", d.mapFastSpeed, 20f..200f, "%.0f km/h") { v -> update { it.copy(mapFastSpeed = snap(v, 5f)) } }
+        SliderLine("　ズーム", d.mapFastZoom, 10f..20f, "%.1f") { v -> update { it.copy(mapFastZoom = snap(v * 10f, 5f) / 10f) } }
+        SliderLine("　傾き", d.mapFastTilt, 0f..60f, "%.0f°") { v -> update { it.copy(mapFastTilt = snap(v, 5f)) } }
+        Hint("その間の速度では、ズーム・傾きをなめらかにつなぎます。")
+    } else {
+        SliderLine("ズーム (大きいほど拡大)", d.mapZoom, 10f..20f, "%.1f") { v -> update { it.copy(mapZoom = snap(v * 10f, 5f) / 10f) } }
+        SliderLine("傾き (0 = 真上から)", d.mapTilt, 0f..60f, "%.0f°") { v -> update { it.copy(mapTilt = snap(v, 5f)) } }
+    }
+    SwitchLine("地図をタップしたらボタンを出す", "「＋」「－」「傾」(真上 → 斜め → 強めの斜め) と「自動」のボタンを 4 秒出します", d.mapControls) { v -> update { it.copy(mapControls = v) } }
+    Hint("2 本指でつまむとズーム、2 本指で上下になぞると傾きが変わります。")
+    SliderLine("さわらなくなってから元に戻すまで (0 = 戻さない)", d.mapOverrideSec, 0f..60f, "%.0f 秒") { v -> update { it.copy(mapOverrideSec = snap(v, 1f)) } }
+
+    Head("地図の種類・レイヤ")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        for ((key, label) in listOf("NORMAL" to "地図", "SATELLITE" to "航空写真", "HYBRID" to "航空写真 + 地名", "TERRAIN" to "地形")) {
+            FilterChip(d.mapType == key, { update { it.copy(mapType = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+        }
+    }
+    if (d.mapType == "NORMAL") SwitchLine("暗い配色", "夜やダッシュボード向けの暗い地図にします", d.mapDark) { v -> update { it.copy(mapDark = v) } }
+    SwitchLine("渋滞情報 (交通状況)", "道路を混み具合で色分けします", d.mapTraffic) { v -> update { it.copy(mapTraffic = v) } }
+    SwitchLine("建物を立体で表示", "拡大して傾けたときに建物を立体で見せます", d.mapBuildings) { v -> update { it.copy(mapBuildings = v) } }
 
     Head("フェードアウト")
     SwitchLine("左右の端をフェードアウト", null, d.mapFadeH) { v -> update { it.copy(mapFadeH = v) } }

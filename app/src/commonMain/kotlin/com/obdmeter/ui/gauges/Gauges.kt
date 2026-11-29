@@ -289,6 +289,18 @@ data class GaugeLook(
     val mapFadeColor: Color = Color.Black,
     val mapArrowColor: Color = Color(0xFF2F9BFF),
     val mapArrowSize: Float = 1f,
+    val mapAuto: Boolean = true,
+    val mapSlowSpeed: Float = 30f,
+    val mapSlowZoom: Float = 17f,
+    val mapSlowTilt: Float = 0f,
+    val mapFastSpeed: Float = 80f,
+    val mapFastZoom: Float = 14.5f,
+    val mapFastTilt: Float = 45f,
+    val mapOverrideSec: Float = 10f,
+    val mapControls: Boolean = true,
+    val mapTraffic: Boolean = false,
+    val mapType: String = "NORMAL",
+    val mapBuildings: Boolean = true,
     val imageBrightness: Float = 0f,
     val imageContrast: Float = 1f,
     val showCard: Boolean = true,
@@ -489,7 +501,7 @@ fun GaugeCard(
                 series.ifEmpty { listOf(ChartSeries(def, value)) }, look, fonts, interactive, Modifier.fillMaxSize(), historySlot,
             )
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
-            GaugeStyle.MAP -> MapObject(look, Modifier.fillMaxSize())
+            GaugeStyle.MAP -> MapObject(look, Modifier.fillMaxSize(), id = peakKey, interactive = interactive)
             GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
         }
     }

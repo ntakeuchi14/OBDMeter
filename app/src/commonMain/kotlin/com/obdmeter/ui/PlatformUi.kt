@@ -98,4 +98,7 @@ expect fun deviceScreenInfo(): String?
  * Web 版では地図は出さない (お知らせだけ)
  */
 @Composable
-expect fun NavMap(zoom: Float, tilt: Float, dark: Boolean, modifier: Modifier)
+expect fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any, modifier: Modifier)
+
+/** 地図の表示の設定 (配色・レイヤ) */
+data class MapOptions(val dark: Boolean, val traffic: Boolean, val type: String, val buildings: Boolean)
