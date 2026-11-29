@@ -9,6 +9,9 @@ window.obdMap = (function () {
   var watchId = null;
 
   function key() { return window.OBDMETER_MAPS_KEY || ''; }
+  // キーの設定の誤り (API が有効でない・制限に合わない など) は Google マップがここで知らせる
+  var authFailed = false;
+  window.gm_authFailure = function () { authFailed = true; };
 
   function load() {
     if (window.google && window.google.maps) return Promise.resolve();
@@ -117,6 +120,7 @@ window.obdMap = (function () {
     // 状態: nokey / loadfail / denied / unsupported / waiting / ok
     state: function (id) {
       if (!key()) return 'nokey';
+      if (authFailed) return 'authfail';
       var m = maps[id];
       if (m && m.failed) return 'loadfail';
       return geoState;

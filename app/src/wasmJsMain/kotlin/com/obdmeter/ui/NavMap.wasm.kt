@@ -74,6 +74,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black, blendMode = BlendMode.Clear) }
         val msg = when (state) {
             "loadfail" -> "Google マップを読み込めませんでした (API キーの設定を確認してください)"
+            "authfail" -> "Google マップの API キーが使えません (Maps JavaScript API の有効化・キーの制限を確認してください)"
             "denied" -> "位置情報の許可がありません (ブラウザーのサイトの設定)"
             "unsupported" -> "このブラウザーでは位置情報を使えません"
             "waiting" -> "現在地を探しています…"
