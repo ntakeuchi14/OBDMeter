@@ -13,7 +13,7 @@ object ReadPlan {
         if (pidKey.startsWith("BMW_") || pidKey.startsWith("MSD80_")) "BMW_RPM" else "RPM"
 
     fun gaugeKeys(g: GaugeConfig): List<String> =
-        if (g.style == GaugeStyle.BUTTON || g.style == GaugeStyle.IMAGE) emptyList() // ボタン・画像は何も読まない
+        if (g.style == GaugeStyle.BUTTON || g.style == GaugeStyle.IMAGE || g.style == GaugeStyle.MAP) emptyList() // ボタン・画像・地図は何も読まない
         // 失火履歴は、表示中は失火カウンタ #1〜#6 も読む (表示していなくても AppCore が見ている)
         else if (com.obdmeter.core.DeviceItems.isMisfireLog(g.pidKey)) listOf(g.pidKey) + MisfireLog.keysFor(g.pidKey)
         // 「エンジン停止中は最大値を記録しない」は回転数も読む

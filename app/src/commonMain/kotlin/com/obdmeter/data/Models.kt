@@ -116,6 +116,8 @@ enum class GaugeStyle(val label: String) {
     BUTTON("ボタン"),
     /** 画像: 画像を置くだけ (項目の値は使わない) */
     IMAGE("画像"),
+    /** 地図: 現在地を中心にした Google マップ (進行方向が上)。項目は読まない */
+    MAP("地図"),
     /** 折れ線メーター: 目盛りが折れ線 (角の位置を角度と距離で指定) に沿って並び、針がその上を動く (BMW のデジタルメーター風) */
     POLY("折れ線メーター"),
 }
@@ -381,6 +383,25 @@ data class GaugeDesign(
     val imageShadowBlur: Float = 0.03f,
     /** 画像オブジェクト: 埋め込むように見せる (画像の内側の縁に、左上から影・右下にうっすら明かり) */
     val imageInset: Boolean = false,
+    // --- 地図 ([GaugeStyle.MAP]) ---
+    /** ズーム (Google マップのズーム。大きいほど拡大) */
+    val mapZoom: Float = 16f,
+    /** 傾き (度。0 = 真上から) */
+    val mapTilt: Float = 0f,
+    /** 暗い配色 (夜・ダッシュボード向け) */
+    val mapDark: Boolean = true,
+    /** 左右の端をフェードアウト */
+    val mapFadeH: Boolean = false,
+    /** 上下の端をフェードアウト */
+    val mapFadeV: Boolean = false,
+    /** フェードの幅 (地図の幅・高さに対する比率) */
+    val mapFadeWidth: Float = 0.2f,
+    /** フェードの色 (ページの背景に合わせる)。null = 黒 */
+    val mapFadeColor: Long? = null,
+    /** 現在地の矢印の色。null = 既定 (青) */
+    val mapArrowColor: Long? = null,
+    /** 現在地の矢印の大きさ */
+    val mapArrowSize: Float = 1f,
     /** 背景画像の明るさ (0 = そのまま、-1 = 真っ黒〜+1 = 真っ白) */
     val imageBrightness: Float = 0f,
     /** 背景画像のコントラスト (1 = そのまま、0 = 灰色一色〜2 = 2 倍) */

@@ -33,6 +33,8 @@ object DeviceItems {
     const val BUTTON = "APP_BUTTON"
     /** 画像 (値は無い。画像を置くだけ) */
     const val IMAGE = "APP_IMAGE"
+    /** 地図 (値は無い) */
+    const val MAP = "APP_MAP"
     /** 失火履歴 (失火カウンタ #1〜#6 が増えた気筒と時刻。値は無い) */
     const val MISFIRE_LOG = "APP_MISFIRE_LOG"
     const val MISFIRE_LOG_LIFE = "APP_MISFIRE_LOG_LIFE"
@@ -62,6 +64,8 @@ object DeviceItems {
         // 値は無い。メーターの追加でこれを選ぶと「ボタン」を置く
         PidDef(BUTTON, "ボタン (最大値のリセットなど)", "リセット", "", 0.0, 1.0, kind = PidDef.Kind.DEVICE),
         PidDef(IMAGE, "画像 (画像を置くだけ)", "画像", "", 0.0, 1.0, kind = PidDef.Kind.DEVICE),
+        // 値は無い。メーターの追加でこれを選ぶと地図 (Google マップ。現在地を中心に、進行方向が上) を置く
+        PidDef(MAP, "地図 (Google マップ。現在地を中心に)", "地図", "", 0.0, 1.0, kind = PidDef.Kind.DEVICE),
         // 値 = 今の接続で失火カウンタが増えた回数 (件数)。0 なら "--"。ランプで置き、1 件でもあれば点灯、タップで気筒と時刻を出す
         PidDef(MISFIRE_LOG, "失火履歴 (今回の運転の失火カウンタ #1〜#6 の増加)", "失火履歴", "", 0.0, 10.0, warnAbove = 1.0,
             kind = PidDef.Kind.DEVICE, textFormat = ::formatCount, textTemplate = "00"),

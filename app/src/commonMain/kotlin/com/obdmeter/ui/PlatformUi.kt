@@ -1,6 +1,7 @@
 package com.obdmeter.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -91,3 +92,10 @@ expect fun rememberFloatPermission(): FloatPermissionState
 /** この端末の画面の大きさの説明 (Android)。Web は null */
 @Composable
 expect fun deviceScreenInfo(): String?
+
+/**
+ * 地図 (Android: Google マップ。現在地を中心に、進行方向が上)。位置情報の許可はここで求める。
+ * Web 版では地図は出さない (お知らせだけ)
+ */
+@Composable
+expect fun NavMap(zoom: Float, tilt: Float, dark: Boolean, modifier: Modifier)

@@ -280,6 +280,15 @@ data class GaugeLook(
     val imageShadowBlur: Float = 0.03f,
     /** 画像オブジェクト: 埋め込む (内側の縁に影) */
     val imageInset: Boolean = false,
+    val mapZoom: Float = 16f,
+    val mapTilt: Float = 0f,
+    val mapDark: Boolean = true,
+    val mapFadeH: Boolean = false,
+    val mapFadeV: Boolean = false,
+    val mapFadeWidth: Float = 0.2f,
+    val mapFadeColor: Color = Color.Black,
+    val mapArrowColor: Color = Color(0xFF2F9BFF),
+    val mapArrowSize: Float = 1f,
     val imageBrightness: Float = 0f,
     val imageContrast: Float = 1f,
     val showCard: Boolean = true,
@@ -480,6 +489,7 @@ fun GaugeCard(
                 series.ifEmpty { listOf(ChartSeries(def, value)) }, look, fonts, interactive, Modifier.fillMaxSize(), historySlot,
             )
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
+            GaugeStyle.MAP -> MapObject(look, Modifier.fillMaxSize())
             GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
         }
     }

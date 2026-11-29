@@ -48,6 +48,8 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
             // FTDI / CP210x / CH34x などの USB シリアル変換を Android から扱うライブラリ
             implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
+            // 地図オブジェクト (Google マップ)
+            implementation("com.google.android.gms:play-services-maps:18.2.0")
         }
     }
 }
@@ -64,6 +66,8 @@ android {
         val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
         versionCode = runNumber
         versionName = "0.19.$runNumber"
+        // Google マップの API キー (GitHub の Secrets の MAPS_API_KEY。無ければ地図は「キーが無い」と表示する)
+        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_API_KEY") ?: (project.findProperty("MAPS_API_KEY") as String?) ?: ""
     }
 
     // どこでビルドしても同じ鍵で署名する。
