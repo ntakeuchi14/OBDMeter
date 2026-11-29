@@ -56,6 +56,20 @@ internal object PolyShape {
     private fun round1(v: Float) = kotlin.math.round(v * 10f) / 10f
     private fun round3(v: Float) = kotlin.math.round(v * 1000f) / 1000f
 
+    /** 左右反転 (角度を 12 時をはさんで反対へ) */
+    fun flipH(points: List<PolyPoint>): List<PolyPoint> = points.map { it.copy(angle = norm(-it.angle)) }
+
+    /** 上下反転 (角度を 3 時をはさんで反対へ) */
+    fun flipV(points: List<PolyPoint>): List<PolyPoint> = points.map { it.copy(angle = norm(180f - it.angle)) }
+
+    /** 角度を -180〜180 にそろえる */
+    private fun norm(a: Float): Float {
+        var v = a % 360f
+        if (v > 180f) v -= 360f
+        if (v <= -180f) v += 360f
+        return round1(v)
+    }
+
     /** 手入力用の文字 ("角度:距離%" をカンマ区切り) */
     fun format(points: List<PolyPoint>): String = points.joinToString(", ") { p ->
         "${trim(p.angle)}:${trim(p.dist * 100f)}"

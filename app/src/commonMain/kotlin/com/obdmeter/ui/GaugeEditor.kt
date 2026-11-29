@@ -2509,6 +2509,15 @@ private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((Ga
             OutlinedButton(onClick = { update { it.copy(polyPoints = pr.points) } }) { Text(pr.label, fontSize = 13.sp) }
         }
     }
+    // 反転: 形 (角) と、針・目盛りの向きの中心をまとめて反転する (数字の向きはそのまま)
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+        FilledTonalButton(onClick = {
+            update { it.copy(polyPoints = shape.flipH(it.polyPoints?.takeIf { p -> p.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points), pivotX = -it.pivotX) }
+        }) { Text("左右反転", fontSize = 13.sp) }
+        FilledTonalButton(onClick = {
+            update { it.copy(polyPoints = shape.flipV(it.polyPoints?.takeIf { p -> p.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points), pivotY = -it.pivotY) }
+        }) { Text("上下反転", fontSize = 13.sp) }
+    }
     Hint("角は「角度:距離」を始点から順に並べます。角度は中心から見た方向 (12 時 = 0°、時計回り)、距離は枠の端 = 100% (横は幅、縦は高さの半分が 100%)。プレビューの角 (○) を指で動かしても変えられます。")
     var typed by remember { mutableStateOf<Pair<List<com.obdmeter.data.PolyPoint>, String>?>(null) }
     var text by remember(points) { mutableStateOf(typed?.takeIf { it.first == points }?.second ?: shape.format(points)) }

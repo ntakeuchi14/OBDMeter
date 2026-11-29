@@ -40,4 +40,13 @@ class PolyShapeTest {
         val (p, dir) = tr.at(0.5f)
         assertEquals(1f, PolyShape.normal(p, dir, Offset(100f, 90f)).y, 0.01f)
     }
+
+    @Test
+    fun flips() {
+        val pts = listOf(PolyShape.fromXY(-0.5f, 0.8f), PolyShape.fromXY(0.9f, -0.4f))
+        val h = PolyShape.flipH(pts).map { PolyShape.toXY(it) }
+        assertEquals(0.5f, h[0].first, 0.01f); assertEquals(0.8f, h[0].second, 0.01f)
+        val v = PolyShape.flipV(pts).map { PolyShape.toXY(it) }
+        assertEquals(0.9f, v[1].first, 0.01f); assertEquals(0.4f, v[1].second, 0.01f)
+    }
 }
