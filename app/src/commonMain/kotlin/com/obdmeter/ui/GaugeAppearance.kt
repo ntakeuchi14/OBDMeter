@@ -122,6 +122,7 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         polyBand = polyBand.coerceIn(0f, 0.6f),
         polyBandStrength = polyBandStrength.coerceIn(0f, 2f),
         polyLine = polyLine.coerceIn(0f, 5f),
+        polyNeedlePerpendicular = polyNeedlePerpendicular,
         panelStyle = panelStyle,
         panelDepth = panelDepth.coerceIn(0f, 1f),
         panelGloss = panelGloss,

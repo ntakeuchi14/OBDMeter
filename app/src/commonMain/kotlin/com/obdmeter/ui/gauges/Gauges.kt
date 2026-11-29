@@ -162,6 +162,7 @@ data class GaugeLook(
     val polyBand: Float = 0.16f,
     val polyBandStrength: Float = 0.8f,
     val polyLine: Float = 1f,
+    val polyNeedlePerpendicular: Boolean = false,
     /** 折れ線メーター: 角に印を出す (編集画面のプレビューで角を動かすとき) */
     val polyShowPoints: Boolean = false,
     val panelStyle: com.obdmeter.data.PanelStyle = com.obdmeter.data.PanelStyle.FLAT,

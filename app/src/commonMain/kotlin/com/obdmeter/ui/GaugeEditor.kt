@@ -2570,14 +2570,18 @@ private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((Ga
     Head("針")
     SwitchLine("針を表示", null, d.showNeedle) { v -> update { it.copy(showNeedle = v) } }
     if (d.showNeedle) {
-        Hint("針は折れ線の上の現在値の位置から、針の向きの中心へ向かって伸びます。")
+        SwitchLine(
+            "針を目盛りに直角に向ける",
+            "ON: 針はいつも折れ線 (目盛り) に直角に、内側へ伸びます。OFF: 下の「針・目盛りの向きの中心」へ向かって伸びます",
+            d.polyNeedlePerpendicular,
+        ) { v -> update { it.copy(polyNeedlePerpendicular = v) } }
         ColorLine("針の色", d.needleColor, GaugeColors.Text, extra = listOf("オレンジ" to 0xFFFF8A3DL)) { c -> update { it.copy(needleColor = c) } }
         SliderLine("針の長さ", d.needleLength * 100, 10f..300f, "%.0f%%") { v -> update { it.copy(needleLength = snap(v, 5f) / 100f) } }
         SliderLine("針の太さ", d.needleWidth * 100, 20f..400f, "%.0f%%") { v -> update { it.copy(needleWidth = snap(v, 5f) / 100f) } }
         SliderLine("針の発光 (0 = なし)", d.needleGlow * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(needleGlow = snap(v, 5f) / 100f) } }
     }
     Head("針・目盛りの向きの中心")
-    Hint("針はこの点の方を向きます。目盛りと帯は、折れ線のこの点の側 (内側) に描きます。")
+    Hint(if (d.polyNeedlePerpendicular) "目盛りと帯・針は、折れ線のこの点の側 (内側) に描きます。" else "針はこの点の方を向きます。目盛りと帯は、折れ線のこの点の側 (内側) に描きます。")
     SliderLine("横 (メーターの幅に対して)", d.pivotX * 100, -50f..50f, "%+.0f%%") { v -> update { it.copy(pivotX = snap(v, 1f) / 100f) } }
     SliderLine("縦 (メーターの高さに対して)", d.pivotY * 100, -50f..50f, "%+.0f%%") { v -> update { it.copy(pivotY = snap(v, 1f) / 100f) } }
 

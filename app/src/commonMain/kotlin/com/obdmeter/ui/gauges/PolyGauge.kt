@@ -305,7 +305,8 @@ fun PolyGauge(
         fun needle(t: Float, lenMul: Float, widthMul: Float, color: Color, glow: Float) {
             val (p, dir) = tr.at(t)
             val n = PolyShape.normal(p, dir, aim)
-            val to = (aim - p).let { v -> val l = v.getDistance(); if (l < 1e-3f) n else v / l }
+            // 直角: 折れ線に直角 (内側) へ。そうでなければ針・目盛りの向きの中心へ
+            val to = if (look.polyNeedlePerpendicular) n else (aim - p).let { v -> val l = v.getDistance(); if (l < 1e-3f) n else v / l }
             val a = p - to * (d * 0.02f)
             val b = p + to * (d * 0.2f * lenMul)
             val nw = d * 0.014f * widthMul

@@ -408,6 +408,8 @@ data class GaugeDesign(
     val polyBandStrength: Float = 0.8f,
     /** 折れ線メーター: 外枠の線の太さ (0 = 線なし) */
     val polyLine: Float = 1f,
+    /** 折れ線メーター: 針を目盛り (折れ線) に直角に向ける (false = 針・目盛りの向きの中心へ向ける) */
+    val polyNeedlePerpendicular: Boolean = false,
     /** 背景色 (メーターの背景・値テーブルの値の部分) の立体感: なし / 埋め込み / 浮き出し */
     val panelStyle: PanelStyle = PanelStyle.FLAT,
     /** 立体感の強さ (0〜1) */
