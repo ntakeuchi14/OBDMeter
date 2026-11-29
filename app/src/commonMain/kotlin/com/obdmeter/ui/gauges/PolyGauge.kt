@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.obdmeter.core.PidDef
 import com.obdmeter.data.PolyPoint
+import com.obdmeter.util.format
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
@@ -60,10 +61,8 @@ internal object PolyShape {
         "${trim(p.angle)}:${trim(p.dist * 100f)}"
     }
 
-    private fun trim(v: Float): String {
-        val r = kotlin.math.round(v * 10f) / 10f
-        return if (r == kotlin.math.floor(r)) r.toInt().toString() else r.toString()
-    }
+    // Web では Float の文字が長くなる (-167.6999…) ので、小数 1 桁で整える
+    private fun trim(v: Float): String = "%.1f".format(v.toDouble()).removeSuffix(".0").let { if (it == "-0") "0" else it }
 
     /** 手入力を読む ("-160:95, -120:90, …")。2 点未満・読めないときは null */
     fun parse(text: String): List<PolyPoint>? {
