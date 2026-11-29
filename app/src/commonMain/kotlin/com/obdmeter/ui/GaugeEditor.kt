@@ -2496,10 +2496,10 @@ private fun scaleWarpDrag(draft: GaugeConfig, def: com.obdmeter.core.PidDef, upd
 private fun PolyTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
     val d = g.design
     val shape = com.obdmeter.ui.gauges.PolyShape
-    val points = d.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points
+    val points = d.polyPoints?.takeIf { it.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points
     Head("形 (折れ線)")
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (pr in shape.Preset.entries) {
+        for (pr in com.obdmeter.ui.gauges.PolyShape.Preset.entries) {
             OutlinedButton(onClick = { update { it.copy(polyPoints = pr.points) } }) { Text(pr.label, fontSize = 13.sp) }
         }
     }
@@ -2586,7 +2586,7 @@ private fun polyPointDrag(draft: GaugeConfig, update: ((GaugeDesign) -> GaugeDes
     val shape = com.obdmeter.ui.gauges.PolyShape
     return Modifier.pointerInput(Unit) {
         var idx = -1
-        fun pts() = cur.design.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points
+        fun pts() = cur.design.polyPoints?.takeIf { it.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points
         // GaugeCard の余白 (カードあり 8dp・なし 2dp) を除いた枠
         fun frame(): Triple<Offset, Float, Float> {
             val pad = (if (cur.design.showCard) 8.dp else 2.dp).toPx()
@@ -2609,7 +2609,7 @@ private fun polyPointDrag(draft: GaugeConfig, update: ((GaugeDesign) -> GaugeDes
             val p = change.position
             val k = idx
             update { d ->
-                val list = (d.polyPoints?.takeIf { it.size >= 2 } ?: shape.Preset.BMW_LEFT.points).toMutableList()
+                val list = (d.polyPoints?.takeIf { it.size >= 2 } ?: com.obdmeter.ui.gauges.PolyShape.Preset.BMW_LEFT.points).toMutableList()
                 if (k >= list.size) return@update d
                 list[k] = shape.fromXY(((p.x - c.x) / (w / 2f)).coerceIn(-1.5f, 1.5f), ((p.y - c.y) / (h / 2f)).coerceIn(-1.5f, 1.5f))
                 d.copy(polyPoints = list)
