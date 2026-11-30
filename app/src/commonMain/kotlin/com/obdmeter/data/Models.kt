@@ -710,7 +710,7 @@ val GaugeStyle.drawsBackgroundImage: Boolean
 /** 発光の ON / OFF で別の色 (画像オブジェクトは画像、値テーブルは色と値の背景画像) を持てる表示形式 */
 val GaugeStyle.hasGlowOffDesign: Boolean
     get() = this == GaugeStyle.ANALOG || this == GaugeStyle.BAR || this == GaugeStyle.DIGITAL || this == GaugeStyle.IMAGE ||
-        this == GaugeStyle.TABLE || this == GaugeStyle.POLY
+        this == GaugeStyle.TABLE || this == GaugeStyle.POLY || this == GaugeStyle.MAP
 
 /** このメーターのデザインすべて (発光 OFF 用は色だけを使うので、画像・フォントは [design] のもの) */
 val GaugeConfig.designs: List<GaugeDesign> get() =
@@ -735,6 +735,8 @@ fun GaugeDesign.withGlowOffFrom(o: GaugeDesign, style: GaugeStyle): GaugeDesign 
     when (style) {
         GaugeStyle.IMAGE -> it.copy(backgroundImage = o.backgroundImage)
         GaugeStyle.TABLE -> it.copy(tableValueImage = o.tableValueImage)
+        // 地図: 配色 (暗い / 明るい)・地図の種類・フェードの色・矢印の色 (ライト連動で昼と夜の地図を切り替える)
+        GaugeStyle.MAP -> it.copy(mapDark = o.mapDark, mapType = o.mapType, mapFadeColor = o.mapFadeColor, mapArrowColor = o.mapArrowColor)
         else -> it
     }
 }

@@ -83,4 +83,14 @@ class GlowOffDesignTest {
             mapOf("needle.png" to "n2.png"))
         assertEquals("n2.png", r.single().gauges.single().design.needleImage)
     }
+
+    @Test
+    fun mapSplitsColorTone() {
+        val g = GaugeConfig(pidKey = "APP_MAP", style = GaugeStyle.MAP, design = GaugeDesign(mapDark = true, mapZoom = 15f),
+            glowOffDesign = GaugeDesign(mapDark = false, mapType = "HYBRID", mapZoom = 12f))
+        val d = g.forGlow(true).design
+        assertEquals(false, d.mapDark)
+        assertEquals("HYBRID", d.mapType)
+        assertEquals("ズームは共通", 15f, d.mapZoom, 0f)
+    }
 }

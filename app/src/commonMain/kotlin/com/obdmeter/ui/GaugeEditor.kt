@@ -228,7 +228,8 @@ fun GaugeSettingsDialog(
                         if (draft.style.hasGlowOffDesign) {
                             // 発光の ON / OFF ボタンでページの発光を止めたとき用に、別のデザインを持てる (既定は 1 つ)
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(if (draft.style == GaugeStyle.IMAGE) "発光 ON / OFF で画像を分ける" else "発光 ON / OFF で色を分ける",
+                                Text(if (draft.style == GaugeStyle.IMAGE) "発光 ON / OFF で画像を分ける"
+                                    else if (draft.style == GaugeStyle.MAP) "発光 ON / OFF (ライト連動) で地図の色味を分ける" else "発光 ON / OFF で色を分ける",
                                     fontSize = 13.sp, modifier = Modifier.weight(1f))
                                 Switch(checked = draft.glowOffDesign != null, onCheckedChange = { on ->
                                     draft = draft.copy(glowOffDesign = if (on) draft.design else null)
@@ -247,6 +248,7 @@ fun GaugeSettingsDialog(
                                 Text(
                                     if (draft.style == GaugeStyle.IMAGE) "発光 ON / OFF で分かれるのは画像・明るさ・コントラストです。大きさ・位置・角度・反転・影などは、どちらで変えても共通です。"
                                     else if (draft.style == GaugeStyle.TABLE) "発光 ON / OFF で分かれるのは色の設定と、値の部分の背景画像です。行数・幅・文字の大きさなどは、どちらで変えても共通です。"
+                                    else if (draft.style == GaugeStyle.MAP) "発光 ON / OFF で分かれるのは、地図の種類・暗い配色・フェードの色・矢印の色です。ライト連動にしていれば、ライト ON (夜) は「発光 ON」、ライト OFF (昼) は「発光 OFF」の地図になります。ズーム・傾き・レイヤなどは共通です。"
                                     else "発光 ON / OFF で分かれるのは色の設定と、画像の明るさ・コントラストです。それ以外 (大きさ・目盛り・針の形・画像など) は、どちらで変えても共通です。",
                                     fontSize = 11.sp, color = GaugeColors.SubText, modifier = Modifier.padding(horizontal = 12.dp),
                                 )
