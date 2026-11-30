@@ -107,17 +107,6 @@ private fun start() {
             Box(
                 Modifier.fillMaxSize().background(Color(0xFF05070A)).onPreviewKeyEvent { e ->
                     if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                    // キーボードの矢印・Enter・Esc・PageUp/Down を iDrive と同じ名前で渡す (地図の操作・割り当て)
-                    val token = when (e.key) {
-                        Key.DirectionUp -> "KEYCODE_DPAD_UP"; Key.DirectionDown -> "KEYCODE_DPAD_DOWN"
-                        Key.DirectionLeft -> "KEYCODE_DPAD_LEFT"; Key.DirectionRight -> "KEYCODE_DPAD_RIGHT"
-                        Key.Enter -> "KEYCODE_ENTER"; Key.Escape -> "KEYCODE_ESCAPE"
-                        Key.PageUp -> "KEYCODE_PAGE_UP"; Key.PageDown -> "KEYCODE_PAGE_DOWN"
-                        else -> null
-                    }
-                    val v = vmRef
-                    if (token != null && v != null && (com.obdmeter.ui.gauges.MapInput.mode.value || v.mapKeyLearning.value != null ||
-                            token == "KEYCODE_ENTER") && v.onKeyInput(token, 0, "キー $token")) return@onPreviewKeyEvent true
                     if (e.key == Key.Escape && WebUi.backHandlers.isNotEmpty()) {
                         WebUi.backHandlers.last()()
                         true
@@ -127,6 +116,7 @@ private fun start() {
                 if (fontsReady) {
                     val vm = remember { println("OBD Meter Web: 画面"); MainViewModel(core) }
                     vmRef = vm
+                    LaunchedEffect(Unit) { installKeyBridge() }
                     App(vm, onKeepScreenOn = {})
                 }
                 Toast(Modifier.align(Alignment.BottomCenter))
@@ -137,6 +127,27 @@ private fun start() {
 
 /** キー入力を渡す先 (画面ができてから) */
 private var vmRef: MainViewModel? = null
+
+/**
+ * キーボードの矢印・Enter・Esc・PageUp/Down を iDrive と同じ名前で渡す (地図の操作・割り当て)。
+ * 画面のどこにも入力の焦点が無くても受け取れるよう、ブラウザーのキー入力を直接見る
+ */
+private fun installKeyBridge() {
+    kotlinx.browser.window.addEventListener("keydown", { ev ->
+        val e = ev as org.w3c.dom.events.KeyboardEvent
+        val token = when (e.key) {
+            "ArrowUp" -> "KEYCODE_DPAD_UP"; "ArrowDown" -> "KEYCODE_DPAD_DOWN"
+            "ArrowLeft" -> "KEYCODE_DPAD_LEFT"; "ArrowRight" -> "KEYCODE_DPAD_RIGHT"
+            "Enter" -> "KEYCODE_ENTER"; "Escape" -> "KEYCODE_ESCAPE"
+            "PageUp" -> "KEYCODE_PAGE_UP"; "PageDown" -> "KEYCODE_PAGE_DOWN"
+            else -> null
+        } ?: return@addEventListener
+        val v = vmRef ?: return@addEventListener
+        // 地図操作モード・割り当てを覚えさせている間と、地図のあるページの Enter だけ (それ以外は今までどおり)
+        val take = com.obdmeter.ui.gauges.MapInput.mode.value || v.mapKeyLearning.value != null || token == "KEYCODE_ENTER"
+        if (take && v.onKeyInput(token, 0, "キー $token")) { e.preventDefault(); e.stopPropagation() }
+    }, true)
+}
 
 @Composable
 private fun Toast(modifier: Modifier) {
