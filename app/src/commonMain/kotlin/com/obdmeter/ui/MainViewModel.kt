@@ -2,6 +2,7 @@ package com.obdmeter.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.obdmeter.data.mapKeysFor
 import com.obdmeter.AppCore
 import com.obdmeter.core.PidCatalog
 import com.obdmeter.data.AppSettings
