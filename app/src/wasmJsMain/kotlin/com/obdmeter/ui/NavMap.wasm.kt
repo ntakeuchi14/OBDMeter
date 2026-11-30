@@ -31,6 +31,8 @@ private fun jsMapOptions(id: String, dark: Boolean, traffic: Boolean, type: Stri
     js("window.obdMap.options(id, dark, traffic, type, buildings)")
 private fun jsMapCamera(id: String, zoom: Double, tilt: Double): Unit = js("window.obdMap.camera(id, zoom, tilt)")
 private fun jsMapRemove(id: String): Unit = js("window.obdMap.remove(id)")
+private fun jsMapPan(id: String, dx: Double, dy: Double): Unit = js("window.obdMap.pan(id, dx, dy)")
+private fun jsMapFollow(id: String, on: Boolean): Unit = js("window.obdMap.follow(id, on)")
 private fun jsMapState(id: String): String = js("window.obdMap ? window.obdMap.state(id) : 'nokey'")
 private fun jsMapSpeed(): Double = js("window.obdMap ? window.obdMap.speedKmh() : -1")
 private fun jsMapHasKey(): Boolean = js("!!(window.obdMap && window.obdMap.hasKey())")
@@ -42,7 +44,8 @@ private var nextMapId = 0
  * (上に重ねたメーターは今までどおり手前に見える)。現在地はブラウザーの位置情報
  */
 @Composable
-actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any, modifier: Modifier) {
+actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any,
+    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier) {
     val hasKey = remember { jsMapHasKey() }
     if (!hasKey) {
         Notice(modifier, options.dark, "地図: Google マップ (JavaScript) の API キーが設定されていません")
@@ -54,6 +57,10 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     var state by remember { mutableStateOf("waiting") }
     DisposableEffect(id) { onDispose { jsMapRemove(id) } }
     LaunchedEffect(id, options) { jsMapOptions(id, options.dark, options.traffic, options.type, options.buildings) }
+    // 指・iDrive で地図を動かす (画面の px → CSS の px)
+    LaunchedEffect(id, control) { control.pans.collect { d -> jsMapPan(id, (d.x / density).toDouble(), (d.y / density).toDouble()) } }
+    val follow = control.follow
+    LaunchedEffect(id, follow) { jsMapFollow(id, follow) }
     // 速度に合わせたズーム・傾き (上書き中はその値) を 0.5 秒ごとに
     LaunchedEffect(id, cameraKey) {
         while (true) {

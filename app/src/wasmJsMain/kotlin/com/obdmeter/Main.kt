@@ -106,7 +106,19 @@ private fun start() {
         MaterialTheme(colorScheme = AppColors) {
             Box(
                 Modifier.fillMaxSize().background(Color(0xFF05070A)).onPreviewKeyEvent { e ->
-                    if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && WebUi.backHandlers.isNotEmpty()) {
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    // キーボードの矢印・Enter・Esc・PageUp/Down を iDrive と同じ名前で渡す (地図の操作・割り当て)
+                    val token = when (e.key) {
+                        Key.DirectionUp -> "KEYCODE_DPAD_UP"; Key.DirectionDown -> "KEYCODE_DPAD_DOWN"
+                        Key.DirectionLeft -> "KEYCODE_DPAD_LEFT"; Key.DirectionRight -> "KEYCODE_DPAD_RIGHT"
+                        Key.Enter -> "KEYCODE_ENTER"; Key.Escape -> "KEYCODE_ESCAPE"
+                        Key.PageUp -> "KEYCODE_PAGE_UP"; Key.PageDown -> "KEYCODE_PAGE_DOWN"
+                        else -> null
+                    }
+                    val v = vmRef
+                    if (token != null && v != null && (com.obdmeter.ui.gauges.MapInput.mode.value || v.mapKeyLearning.value != null ||
+                            token == "KEYCODE_ENTER") && v.onKeyInput(token, 0, "キー $token")) return@onPreviewKeyEvent true
+                    if (e.key == Key.Escape && WebUi.backHandlers.isNotEmpty()) {
                         WebUi.backHandlers.last()()
                         true
                     } else false
@@ -114,6 +126,7 @@ private fun start() {
             ) {
                 if (fontsReady) {
                     val vm = remember { println("OBD Meter Web: 画面"); MainViewModel(core) }
+                    vmRef = vm
                     App(vm, onKeepScreenOn = {})
                 }
                 Toast(Modifier.align(Alignment.BottomCenter))
@@ -121,6 +134,9 @@ private fun start() {
         }
     }
 }
+
+/** キー入力を渡す先 (画面ができてから) */
+private var vmRef: MainViewModel? = null
 
 @Composable
 private fun Toast(modifier: Modifier) {

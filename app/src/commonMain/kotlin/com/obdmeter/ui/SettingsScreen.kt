@@ -16,6 +16,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.horizontalScroll
+import com.obdmeter.data.mapKeysFor
 import com.obdmeter.data.ImportMode
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -209,6 +210,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCustomPids: () -
                     "効かないときは、操作してから「ログ」画面の「入力: …」を送ってください",
                 s.keyPageNav,
             ) { v -> vm.updateSettings { it.copy(keyPageNav = v) } }
+            MapKeySection(vm)
             SwitchRow(
                 "接続時にメーターをスイープ",
                 "車と接続したときに、アナログ・バー・デジタルのメーターを最小 → 最大 → 最小と一度振ります (約 2 秒。その間は最大値を記録しません)",
@@ -791,6 +793,49 @@ private fun GlowLinkProbe(vm: MainViewModel) {
                         }) { Text("「${v.take(20)}」のときライト ON") }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/** iDrive で地図を操作する (地図操作モード) の設定と、キーの割り当て */
+@Composable
+private fun MapKeySection(vm: MainViewModel) {
+    val s by vm.settings.collectAsState()
+    val learning by vm.mapKeyLearning.collectAsState()
+    Section("iDrive で地図を操作")
+    Text(
+        "地図のあるページで iDrive を押し込むと「地図操作モード」になり、回すと拡大・縮小、倒すと地図が動きます。" +
+            "もう一度押し込む・戻るで、ページめくりに戻ります。割り当ては「覚えさせる」を押してから iDrive を操作すると変えられます。",
+        color = GaugeColors.SubText, fontSize = 12.sp,
+    )
+    var timeout by remember(s.mapModeTimeoutSec) { mutableStateOf(s.mapModeTimeoutSec) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("操作しなくなってから抜けるまで", Modifier.weight(1f), fontSize = 14.sp)
+        Text("${timeout.roundToInt()} 秒", fontSize = 13.sp, color = GaugeColors.SubText)
+    }
+    Slider(
+        value = timeout, onValueChange = { timeout = it }, valueRange = 5f..60f,
+        onValueChangeFinished = { vm.updateSettings { it.copy(mapModeTimeoutSec = timeout.roundToInt().toFloat()) } },
+    )
+    SwitchRow("抜けたら現在地に戻す", "OFF にすると、動かした地図のまま (しばらくさわらなければ地図の設定の秒数で戻ります)", s.mapModeRecenterOnExit) { v ->
+        vm.updateSettings { it.copy(mapModeRecenterOnExit = v) }
+    }
+    for (a in com.obdmeter.data.MapKeyAction.entries) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(a.label, fontSize = 14.sp)
+                Text(
+                    s.mapKeysFor(a).joinToString(" / ") { it.removePrefix("KEYCODE_") } + if (s.mapKeys.containsKey(a.name)) "" else " (既定)",
+                    color = GaugeColors.SubText, fontSize = 11.sp,
+                )
+            }
+            if (learning == a) {
+                TextButton(onClick = { vm.mapKeyLearning.value = null }) { Text("iDrive を操作… (やめる)") }
+            } else {
+                TextButton(onClick = { vm.mapKeyLearning.value = a }) { Text("覚えさせる") }
+                if (s.mapKeys.containsKey(a.name)) TextButton(onClick = { vm.setMapKey(a, null) }) { Text("既定") }
             }
         }
     }

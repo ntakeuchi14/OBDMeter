@@ -66,6 +66,12 @@ data class AppSettings(
     val startInFloat: Boolean = false,
     /** iDrive (ダイヤル・方向キー) でダッシュボードのページを切り替える */
     val keyPageNav: Boolean = true,
+    /** iDrive で地図を操作するときのキーの割り当て ([MapKeyAction] の名前 → 入力の名前。無い操作は既定の割り当て) */
+    val mapKeys: Map<String, List<String>> = emptyMap(),
+    /** 地図操作モードを、iDrive をさわらなくなってから抜けるまでの秒数 */
+    val mapModeTimeoutSec: Float = 15f,
+    /** 地図操作モードを抜けたら現在地に戻す */
+    val mapModeRecenterOnExit: Boolean = true,
     /** レイアウト編集で、移動・大きさ変更を吸着させる間隔 ([Layout.GRID_STEPS]、単位) */
     val gridStep: Int = Layout.SCALE,
     /** 再現する画面の大きさ "幅x高さx倍率" (空 = 端末・ウィンドウの大きさのまま) */
@@ -1165,3 +1171,21 @@ object Defaults {
         ),
     ).map(Layout::normalize)
 }
+
+
+/**
+ * iDrive での地図の操作。入力の名前は Android のキー名 (KEYCODE_…) か、ダイヤル・ホイールの回転 (SCROLL+ / SCROLL-)
+ */
+enum class MapKeyAction(val label: String, val defaults: List<String>) {
+    TOGGLE("地図操作モードに入る・抜ける", listOf("KEYCODE_DPAD_CENTER", "KEYCODE_ENTER", "KEYCODE_NUMPAD_ENTER", "KEYCODE_BUTTON_A")),
+    ZOOM_IN("拡大", listOf("SCROLL+", "KEYCODE_PAGE_DOWN", "KEYCODE_NAVIGATE_NEXT")),
+    ZOOM_OUT("縮小", listOf("SCROLL-", "KEYCODE_PAGE_UP", "KEYCODE_NAVIGATE_PREVIOUS")),
+    UP("上へ移動", listOf("KEYCODE_DPAD_UP", "KEYCODE_SYSTEM_NAVIGATION_UP")),
+    DOWN("下へ移動", listOf("KEYCODE_DPAD_DOWN", "KEYCODE_SYSTEM_NAVIGATION_DOWN")),
+    LEFT("左へ移動", listOf("KEYCODE_DPAD_LEFT", "KEYCODE_SYSTEM_NAVIGATION_LEFT")),
+    RIGHT("右へ移動", listOf("KEYCODE_DPAD_RIGHT", "KEYCODE_SYSTEM_NAVIGATION_RIGHT")),
+    EXIT("地図操作モードを抜ける (戻る)", listOf("KEYCODE_BACK", "KEYCODE_ESCAPE")),
+}
+
+/** この操作に割り当てた入力 (設定が無ければ既定) */
+fun AppSettings.mapKeysFor(a: MapKeyAction): List<String> = mapKeys[a.name] ?: a.defaults

@@ -45,7 +45,8 @@ import com.google.android.gms.maps.model.MapStyleOptions
 
 /** Google マップ (現在地を中心に、進行方向が上)。操作はできない (ダッシュボードの表示用) */
 @Composable
-actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any, modifier: Modifier) {
+actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any,
+    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier) {
     val dark = options.dark
     val context = LocalContext.current
     val cameraFor by androidx.compose.runtime.rememberUpdatedState(camera)
@@ -123,13 +124,27 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         m.isTrafficEnabled = options.traffic
         m.isBuildingsEnabled = options.buildings
     }
-    LaunchedEffect(map, location, bearing, cameraKey) {
+    // 現在地の青い点 (地図を動かしたときに現在地がわかるように)
+    LaunchedEffect(map, granted) {
+        val m = map ?: return@LaunchedEffect
+        runCatching { m.isMyLocationEnabled = granted }
+    }
+    // 指・iDrive で地図を動かす
+    LaunchedEffect(map, control) {
+        val m = map ?: return@LaunchedEffect
+        control.pans.collect { d -> m.moveCamera(CameraUpdateFactory.scrollBy(d.x, d.y)) }
+    }
+    val follow = control.follow
+    LaunchedEffect(map, location, bearing, cameraKey, follow) {
         val m = map ?: return@LaunchedEffect
         val l = location ?: return@LaunchedEffect
         val speed = if (l.hasSpeed()) l.speed * 3.6f else null
         val (zoom, tilt) = cameraFor(speed)
-        val pos = CameraPosition(LatLng(l.latitude, l.longitude), zoom, tilt, bearing)
-        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), 600, null)
+        // 動かしている間は、その場所・向きのまま (ズーム・傾きだけ変える)
+        val cur = m.cameraPosition
+        val pos = if (follow) CameraPosition(LatLng(l.latitude, l.longitude), zoom, tilt, bearing)
+            else CameraPosition(cur.target, zoom, tilt, cur.bearing)
+        m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), if (follow) 600 else 250, null)
     }
     Box(modifier) {
         AndroidView({ mapView }, Modifier.fillMaxSize())

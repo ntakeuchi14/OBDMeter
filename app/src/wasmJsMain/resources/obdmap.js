@@ -106,10 +106,11 @@ window.obdMap = (function () {
     m.inner.style.height = side + 'px';
     m.inner.style.left = (-side / 2) + 'px';
     m.inner.style.top = (-side / 2) + 'px';
-    m.inner.style.transform = 'rotate(' + (-heading) + 'deg)';
+    var hd = m.follow === false ? m.heading : heading;
+    m.inner.style.transform = 'rotate(' + (-hd) + 'deg)';
     m.tiltEl.style.transform = 'perspective(' + Math.max(w, h) * 1.2 + 'px) rotateX(' + t + 'deg)';
     if (m.map) {
-      if (coords) m.map.setCenter({ lat: coords.latitude, lng: coords.longitude });
+      if (coords && m.follow !== false) m.map.setCenter({ lat: coords.latitude, lng: coords.longitude });
       m.map.setZoom(m.zoom);
       google.maps.event.trigger(m.map, 'resize');
     }
@@ -141,6 +142,22 @@ window.obdMap = (function () {
       var m = maps[id] || create(id);
       if (m.zoom === zoom && m.tilt === tilt) return;
       m.zoom = zoom; m.tilt = tilt;
+      apply(m);
+    },
+    // 地図を動かす (画面の向きの px)。進行方向で地図を回しているので、地図の向きに直して動かす
+    pan: function (id, dx, dy) {
+      var m = maps[id];
+      if (!m || !m.map) return;
+      var h = (m.follow === false ? m.heading : heading) * Math.PI / 180;
+      var x = dx * Math.cos(h) - dy * Math.sin(h);
+      var y = dx * Math.sin(h) + dy * Math.cos(h);
+      m.map.panBy(x, y);
+    },
+    // 現在地に追従するか (しないときは、その場所・向きのまま)
+    follow: function (id, on) {
+      var m = maps[id] || create(id);
+      if (!on && m.follow !== false) m.heading = heading;
+      m.follow = on;
       apply(m);
     },
     remove: function (id) {

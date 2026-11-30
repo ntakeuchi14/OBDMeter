@@ -104,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 else -> 0
             }
             val name = android.view.KeyEvent.keyCodeToString(event.keyCode)
-            if (vm.onNavInput(delta, "キー $name (${event.keyCode})")) return true
+            if (vm.onKeyInput(name, delta, "キー $name (${event.keyCode})")) return true
         }
         return super.dispatchKeyEvent(event)
     }
@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
             if (kotlin.math.abs(scrollAcc) >= 1f) {
                 val delta = if (scrollAcc > 0) 1 else -1
                 scrollAcc = 0f
-                if (vm.onNavInput(delta, "ダイヤル/スクロール (source=${ev.source})")) return true
+                if (vm.onKeyInput(if (delta > 0) "SCROLL+" else "SCROLL-", delta, "ダイヤル/スクロール ${if (delta > 0) "SCROLL+" else "SCROLL-"} (source=${ev.source})")) return true
             }
         }
         return super.dispatchGenericMotionEvent(ev)

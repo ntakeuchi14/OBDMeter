@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -35,6 +37,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.obdmeter.util.nowMs
 import kotlin.math.max
+
+/**
+ * iDrive などでの地図の操作 (地図操作モード)。モードの間、表示中の地図は [commands] に従って拡大縮小・移動する
+ */
+object MapInput {
+    sealed class Command {
+        /** ズームを [steps] 段変える */
+        data class Zoom(val steps: Float) : Command()
+        /** 地図を動かす (地図の幅・高さに対する比率。+ = 右・下の方を見る) */
+        data class Pan(val fx: Float, val fy: Float) : Command()
+        /** 現在地に戻す */
+        data object Recenter : Command()
+    }
+    /** 地図操作モード中 */
+    val mode = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val _commands = kotlinx.coroutines.flow.MutableSharedFlow<Command>(extraBufferCapacity = 64)
+    val commands: kotlinx.coroutines.flow.SharedFlow<Command> = _commands
+    fun send(c: Command) { _commands.tryEmit(c) }
+}
+
+/** 地図ごとの操作の状態 (現在地に追従しているか、動かした量) */
+class MapControl {
+    /** 現在地に追従している (false = 指や iDrive で動かした) */
+    var follow by mutableStateOf(true)
+    private val _pans = kotlinx.coroutines.flow.MutableSharedFlow<Offset>(extraBufferCapacity = 128)
+    /** 地図を動かす量 (px。+ = 右・下の方を見る) */
+    val pans: kotlinx.coroutines.flow.SharedFlow<Offset> = _pans
+    fun pan(d: Offset) { follow = false; _pans.tryEmit(d) }
+}
 
 /** 地図のボタンを出す合図 (ダッシュボードで地図をタップしたとき。キーはメーター) */
 internal object MapControls {
@@ -86,15 +117,53 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
         if (left > 0) { kotlinx.coroutines.delay(left); controlsVisible = false }
     }
     val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings)
+    val control = remember { MapControl() }
+    var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    val mapMode by MapInput.mode.collectAsState()
+    // iDrive などからの操作 (地図操作モード)
+    LaunchedEffect(control) {
+        MapInput.commands.collect { c ->
+            when (c) {
+                is MapInput.Command.Zoom -> { val (z, t) = current(); set(z + c.steps, t) }
+                is MapInput.Command.Pan -> { control.pan(Offset(c.fx * boxSize.width, c.fy * boxSize.height)); touchedAt = nowMs() }
+                MapInput.Command.Recenter -> { control.follow = true; override = null }
+            }
+        }
+    }
+    // 動かした地図は、しばらくさわらなければ現在地に戻す (地図操作モードの間は戻さない)
+    LaunchedEffect(touchedAt, control.follow, mapMode, look.mapOverrideSec) {
+        if (control.follow || mapMode || look.mapOverrideSec <= 0f) return@LaunchedEffect
+        kotlinx.coroutines.delay((look.mapOverrideSec * 1000).toLong())
+        control.follow = true
+    }
     Box(
-        modifier.then(
-            // 2 本指: つまむとズーム、上下になぞると傾き (1 本指はダッシュボードのタップなどに任せる)
+        modifier.onSizeChanged { boxSize = it }.then(
+            // 1 本指: なぞると地図を動かす (動かさずに離したタップは、ダッシュボードのタップに任せる)
+            // 2 本指: つまむとズーム、上下になぞると傾き
             if (interactive) Modifier.pointerInput(Unit) {
                 awaitPointerEventScope {
+                    var dragging = false
+                    var moved = Offset.Zero
                     while (true) {
                         val e = awaitPointerEvent(PointerEventPass.Main)
                         val pressed = e.changes.filter { it.pressed }
-                        if (pressed.size < 2) continue
+                        if (pressed.isEmpty()) { dragging = false; moved = Offset.Zero; continue }
+                        if (pressed.size == 1) {
+                            val ch = pressed[0]
+                            val d = ch.position - ch.previousPosition
+                            if (!dragging) {
+                                moved += d
+                                if (moved.getDistance() > viewConfiguration.touchSlop) dragging = true
+                            }
+                            if (dragging) {
+                                // 指で引いた向きと反対の方を見る
+                                control.pan(-d)
+                                touchedAt = nowMs()
+                                ch.consume()
+                            }
+                            continue
+                        }
+                        dragging = true
                         val a = pressed[0]; val b = pressed[1]
                         val dist = (a.position - b.position).getDistance()
                         val prevDist = (a.previousPosition - b.previousPosition).getDistance()
@@ -111,7 +180,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
             } else Modifier
         )
     ) {
-        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), Modifier.fillMaxSize())
+        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), control, Modifier.fillMaxSize())
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
             // フェード: 端の色から透明へ (地図の端をページの背景になじませる)
@@ -138,9 +207,30 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
                 lineTo(c.x - r * 0.75f, c.y + r * 0.8f)
                 close()
             }
-            drawCircle(look.mapArrowColor.copy(alpha = 0.18f), r * 1.8f, c)
-            drawPath(arrow, look.mapArrowColor)
-            drawPath(arrow, Color.White, style = Stroke(r * 0.12f))
+            if (control.follow) {
+                drawCircle(look.mapArrowColor.copy(alpha = 0.18f), r * 1.8f, c)
+                drawPath(arrow, look.mapArrowColor)
+                drawPath(arrow, Color.White, style = Stroke(r * 0.12f))
+            } else {
+                // 動かしている間は中心に十字 (現在地は地図の上の青い点)
+                drawLine(Color.White.copy(alpha = 0.8f), Offset(c.x - r, c.y), Offset(c.x + r, c.y), r * 0.1f)
+                drawLine(Color.White.copy(alpha = 0.8f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), r * 0.1f)
+            }
+            // 地図操作モード中は枠を光らせる
+            if (mapMode && interactive) {
+                drawRect(Color(0xFF2F9BFF).copy(alpha = 0.35f), style = Stroke(minOf(w, h) * 0.03f))
+                drawRect(Color(0xFF2F9BFF), style = Stroke(minOf(w, h) * 0.008f))
+            }
+        }
+        if (mapMode && interactive) {
+            Text(
+                "地図操作中  回す: 拡大・縮小 / 倒す: 移動 / 押す: 終了",
+                color = Color.White, fontSize = 11.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(6.dp).background(Color(0xCC1B2128), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        } else if (!control.follow && interactive) {
+            // 動かした地図を現在地に戻す
+            Box(Modifier.align(Alignment.BottomCenter).padding(6.dp)) { MapButton("現在地") { control.follow = true; touchedAt = nowMs() } }
         }
         if (controlsVisible) {
             androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

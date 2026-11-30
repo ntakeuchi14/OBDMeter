@@ -562,6 +562,76 @@ class MainViewModel(val core: AppCore) : ViewModel() {
     /** ページを前後に切り替える (Web 版の画面の外の矢印) */
     fun navigatePage(delta: Int) { if (delta != 0) _pageNav.tryEmit(delta) }
 
+    // ---- iDrive での地図の操作 ----
+
+    /** 割り当てを覚えさせている操作 (null = していない) */
+    val mapKeyLearning = MutableStateFlow<com.obdmeter.data.MapKeyAction?>(null)
+    private var mapModeJob: kotlinx.coroutines.Job? = null
+
+    private fun pageHasMap(): Boolean = currentPage()?.gauges?.any { it.style == com.obdmeter.data.GaugeStyle.MAP } == true
+
+    private fun touchMapMode() {
+        mapModeJob?.cancel()
+        val sec = settings.value.mapModeTimeoutSec
+        if (sec > 0f) mapModeJob = viewModelScope.launch {
+            kotlinx.coroutines.delay((sec * 1000).toLong())
+            exitMapMode()
+        }
+    }
+
+    fun exitMapMode() {
+        mapModeJob?.cancel()
+        if (!com.obdmeter.ui.gauges.MapInput.mode.value) return
+        com.obdmeter.ui.gauges.MapInput.mode.value = false
+        if (settings.value.mapModeRecenterOnExit) com.obdmeter.ui.gauges.MapInput.send(com.obdmeter.ui.gauges.MapInput.Command.Recenter)
+    }
+
+    /** 操作 [a] の割り当てを入力 [token] にする (null = 既定に戻す) */
+    fun setMapKey(a: com.obdmeter.data.MapKeyAction, token: String?) = updateSettings {
+        it.copy(mapKeys = if (token == null) it.mapKeys - a.name else it.mapKeys + (a.name to listOf(token)))
+    }
+
+    /**
+     * キー・ダイヤルの入力 ([token] = キー名か SCROLL+ / SCROLL-、[delta] = ページめくりの向き)。
+     * 割り当てを覚えさせている間はそれに使い、地図操作モードの間は地図を動かし、それ以外はページを切り替える。使ったら true
+     */
+    fun onKeyInput(token: String, delta: Int, what: String): Boolean {
+        val learning = mapKeyLearning.value
+        if (learning != null) {
+            log.log(com.obdmeter.core.CommLogger.Direction.INFO, "入力: $what → 「${learning.label}」に割り当て")
+            setMapKey(learning, token)
+            mapKeyLearning.value = null
+            return true
+        }
+        val s = settings.value
+        fun bound(a: com.obdmeter.data.MapKeyAction) = token in s.mapKeysFor(a)
+        val map = com.obdmeter.ui.gauges.MapInput
+        if (map.mode.value) {
+            log.log(com.obdmeter.core.CommLogger.Direction.INFO, "入力: $what (地図操作)")
+            val cmd = when {
+                bound(com.obdmeter.data.MapKeyAction.EXIT) || bound(com.obdmeter.data.MapKeyAction.TOGGLE) -> { exitMapMode(); return true }
+                bound(com.obdmeter.data.MapKeyAction.ZOOM_IN) -> com.obdmeter.ui.gauges.MapInput.Command.Zoom(0.5f)
+                bound(com.obdmeter.data.MapKeyAction.ZOOM_OUT) -> com.obdmeter.ui.gauges.MapInput.Command.Zoom(-0.5f)
+                bound(com.obdmeter.data.MapKeyAction.UP) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, -0.25f)
+                bound(com.obdmeter.data.MapKeyAction.DOWN) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, 0.25f)
+                bound(com.obdmeter.data.MapKeyAction.LEFT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(-0.25f, 0f)
+                bound(com.obdmeter.data.MapKeyAction.RIGHT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0.25f, 0f)
+                // 割り当ての無い入力も、地図操作モードの間はページめくりに使わない
+                else -> { touchMapMode(); return delta != 0 }
+            }
+            map.send(cmd)
+            touchMapMode()
+            return true
+        }
+        if (dashboardKeyNav && bound(com.obdmeter.data.MapKeyAction.TOGGLE) && pageHasMap()) {
+            log.log(com.obdmeter.core.CommLogger.Direction.INFO, "入力: $what → 地図操作モード")
+            map.mode.value = true
+            touchMapMode()
+            return true
+        }
+        return onNavInput(delta, what)
+    }
+
     /** キーやダイヤルの入力を受け取る。ページを切り替えたら true */
     fun onNavInput(delta: Int, what: String): Boolean {
         log.log(com.obdmeter.core.CommLogger.Direction.INFO, "入力: $what")

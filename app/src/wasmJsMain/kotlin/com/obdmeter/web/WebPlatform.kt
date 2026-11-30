@@ -59,6 +59,9 @@ private data class WebSettings(
     val sweepCluster: Boolean = false,
     /** [gridStep] の単位 (以前の版は 1/4 マス単位で、この項目が無い) */
     val gridUnit: Int = Layout.OLD_SCALE,
+    val mapKeys: Map<String, List<String>> = emptyMap(),
+    val mapModeTimeoutSec: Float = 15f,
+    val mapModeRecenterOnExit: Boolean = true,
 )
 
 /** 設定とページをブラウザーの保存領域 (localStorage) に保存する */
@@ -92,6 +95,9 @@ class WebRepository : Repository {
         gridStep = gridStep * Layout.SCALE / gridUnit.coerceAtLeast(1),
         pollIntervalsMs = pollIntervalsMs,
         screenSize = screenSize,
+        mapKeys = mapKeys,
+        mapModeTimeoutSec = mapModeTimeoutSec,
+        mapModeRecenterOnExit = mapModeRecenterOnExit,
     )
 
     private fun save(key: String, value: String) {
@@ -111,7 +117,8 @@ class WebRepository : Repository {
     override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val s = transform(settingsState.value).copy(connectionType = ConnectionType.SIMULATOR)
         settingsState.value = s
-        save("obd.settings", json.encodeToString(WebSettings(s.alwaysShowToolbar, s.lastPageId, s.gridStep, s.pollIntervalsMs, s.screenSize, s.sweepOnConnect, s.sweepCluster, Layout.SCALE)))
+        save("obd.settings", json.encodeToString(WebSettings(s.alwaysShowToolbar, s.lastPageId, s.gridStep, s.pollIntervalsMs, s.screenSize, s.sweepOnConnect, s.sweepCluster, Layout.SCALE,
+            s.mapKeys, s.mapModeTimeoutSec, s.mapModeRecenterOnExit)))
     }
 
     override suspend fun saveDashboards(list: List<Dashboard>) {
