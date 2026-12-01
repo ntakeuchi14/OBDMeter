@@ -132,7 +132,11 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     // 指・iDrive で地図を動かす
     LaunchedEffect(map, control) {
         val m = map ?: return@LaunchedEffect
-        control.pans.collect { d -> m.moveCamera(CameraUpdateFactory.scrollBy(d.x, d.y)) }
+        control.pans.collect { p ->
+            val u = CameraUpdateFactory.scrollBy(p.d.x, p.d.y)
+            // iDrive などは、すっと動かす (指はそのまま付いてくる)
+            if (p.animate) m.animateCamera(u, 400, null) else m.moveCamera(u)
+        }
     }
     val follow = control.follow
     LaunchedEffect(map, location, bearing, cameraKey, follow) {

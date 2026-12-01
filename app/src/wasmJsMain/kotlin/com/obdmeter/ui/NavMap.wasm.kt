@@ -58,7 +58,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     DisposableEffect(id) { onDispose { jsMapRemove(id) } }
     LaunchedEffect(id, options) { jsMapOptions(id, options.dark, options.traffic, options.type, options.buildings) }
     // 指・iDrive で地図を動かす (画面の px → CSS の px)
-    LaunchedEffect(id, control) { control.pans.collect { d -> jsMapPan(id, (d.x / density).toDouble(), (d.y / density).toDouble()) } }
+    LaunchedEffect(id, control) { control.pans.collect { p -> jsMapPan(id, (p.d.x / density).toDouble(), (p.d.y / density).toDouble()) } }
     val follow = control.follow
     LaunchedEffect(id, follow) { jsMapFollow(id, follow) }
     // 速度に合わせたズーム・傾き (上書き中はその値) を 0.5 秒ごとに

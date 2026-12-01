@@ -1181,13 +1181,14 @@ object Defaults {
  */
 enum class MapKeyAction(val label: String, val defaults: List<String>) {
     TOGGLE("地図操作モードに入る・抜ける", listOf("KEYCODE_DPAD_CENTER", "KEYCODE_ENTER", "KEYCODE_NUMPAD_ENTER", "KEYCODE_BUTTON_A")),
-    ZOOM_IN("拡大", listOf("SCROLL+", "KEYCODE_PAGE_DOWN", "KEYCODE_NAVIGATE_NEXT")),
-    ZOOM_OUT("縮小", listOf("SCROLL-", "KEYCODE_PAGE_UP", "KEYCODE_NAVIGATE_PREVIOUS")),
-    UP("上へ移動", listOf("KEYCODE_DPAD_UP", "KEYCODE_SYSTEM_NAVIGATION_UP")),
-    DOWN("下へ移動", listOf("KEYCODE_DPAD_DOWN", "KEYCODE_SYSTEM_NAVIGATION_DOWN")),
+    // iDrive: ダイヤルを回すと DPAD_UP / DPAD_DOWN、上下に倒すとキーコード 691 / 692 が届く
+    ZOOM_IN("拡大", listOf("KEYCODE_DPAD_UP")),
+    ZOOM_OUT("縮小", listOf("KEYCODE_DPAD_DOWN")),
+    UP("上へ移動", listOf("691")),
+    DOWN("下へ移動", listOf("692")),
     LEFT("左へ移動", listOf("KEYCODE_DPAD_LEFT", "KEYCODE_SYSTEM_NAVIGATION_LEFT")),
     RIGHT("右へ移動", listOf("KEYCODE_DPAD_RIGHT", "KEYCODE_SYSTEM_NAVIGATION_RIGHT")),
-    EXIT("地図操作モードを抜ける (戻る)", listOf("KEYCODE_BACK", "KEYCODE_ESCAPE")),
+    EXIT("地図操作モードを抜ける (戻る)", listOf("KEYCODE_BACK")),
 }
 
 /** この操作に割り当てた入力 (設定が無ければ既定) */

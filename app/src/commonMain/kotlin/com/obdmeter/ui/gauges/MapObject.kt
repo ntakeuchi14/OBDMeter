@@ -61,10 +61,11 @@ object MapInput {
 class MapControl {
     /** 現在地に追従している (false = 指や iDrive で動かした) */
     var follow by mutableStateOf(true)
-    private val _pans = kotlinx.coroutines.flow.MutableSharedFlow<Offset>(extraBufferCapacity = 128)
-    /** 地図を動かす量 (px。+ = 右・下の方を見る) */
-    val pans: kotlinx.coroutines.flow.SharedFlow<Offset> = _pans
-    fun pan(d: Offset) { follow = false; _pans.tryEmit(d) }
+    /** 地図を動かす量 (px。+ = 右・下の方を見る) と、なめらかに動かすか (iDrive など。指はそのまま) */
+    data class Pan(val d: Offset, val animate: Boolean)
+    private val _pans = kotlinx.coroutines.flow.MutableSharedFlow<Pan>(extraBufferCapacity = 128)
+    val pans: kotlinx.coroutines.flow.SharedFlow<Pan> = _pans
+    fun pan(d: Offset, animate: Boolean = false) { follow = false; _pans.tryEmit(Pan(d, animate)) }
 }
 
 /** 地図のボタンを出す合図 (ダッシュボードで地図をタップしたとき。キーはメーター) */
@@ -125,7 +126,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
         MapInput.commands.collect { c ->
             when (c) {
                 is MapInput.Command.Zoom -> { val (z, t) = current(); set(z + c.steps, t) }
-                is MapInput.Command.Pan -> { control.pan(Offset(c.fx * boxSize.width, c.fy * boxSize.height)); touchedAt = nowMs() }
+                is MapInput.Command.Pan -> { control.pan(Offset(c.fx * boxSize.width, c.fy * boxSize.height), animate = true); touchedAt = nowMs() }
                 MapInput.Command.Recenter -> { control.follow = true; override = null }
             }
         }
