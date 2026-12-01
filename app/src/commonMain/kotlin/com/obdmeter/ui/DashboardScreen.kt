@@ -694,8 +694,6 @@ private fun DashboardCanvas(
     val peakResets = remember { mutableStateMapOf<Long, Int>() }
     // 失火履歴のランプをタップしたら、増えた気筒と時刻を出す
     var misfirePopup by remember { mutableStateOf<GaugeConfig?>(null) }
-    // 地図を長押ししたら、ナビゲーションの画面を出す
-    var navPopup by remember { mutableStateOf(false) }
     // 配置のグループと、グループをドラッグ中の移動量・大きさ変更量 (px)
     val groups = remember(dashboard.gauges) { Layout.groups(dashboard.gauges) }
     var groupMove by remember { mutableStateOf<Pair<Long, Offset>?>(null) }
@@ -708,7 +706,6 @@ private fun DashboardCanvas(
     // ページの背景 (色・柄・画像)。メーターは必ずこの上に描く
     PageBackgroundView(dashboard.background, Modifier.matchParentSize())
     misfirePopup?.let { g -> MisfireLogDialog(g) { misfirePopup = null } }
-    if (navPopup) NavDialog { navPopup = false }
     val gaugesNow by rememberUpdatedState(dashboard.gauges)
     val foreground = dashboard.foreground()
     // タップの受け取りは作り直さないので、最新の処理を呼ぶ
@@ -728,13 +725,7 @@ private fun DashboardCanvas(
                     // 地図: ズーム・傾きのボタンを出す
                     else if (g?.style == GaugeStyle.MAP) com.obdmeter.ui.gauges.MapControls.show(g.id.toString())
                 },
-                onLongPress = { p ->
-                    hit(p)?.let { g ->
-                        // 地図の長押し: ナビゲーション (目的地・経路・中止)
-                        if (g.style == GaugeStyle.MAP) navPopup = true
-                        else peakResets[g.id] = (peakResets[g.id] ?: 0) + 1
-                    }
-                },
+                onLongPress = { p -> hit(p)?.let { g -> peakResets[g.id] = (peakResets[g.id] ?: 0) + 1 } },
             )
         }
     )) {
