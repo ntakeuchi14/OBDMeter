@@ -62,6 +62,8 @@ private data class WebSettings(
     val mapKeys: Map<String, List<String>> = emptyMap(),
     val mapModeTimeoutSec: Float = 15f,
     val mapModeRecenterOnExit: Boolean = true,
+    val mapPanStepX: Float = 0.2f,
+    val mapPanStepY: Float = 0.1f,
 )
 
 /** 設定とページをブラウザーの保存領域 (localStorage) に保存する */
@@ -98,6 +100,8 @@ class WebRepository : Repository {
         mapKeys = mapKeys,
         mapModeTimeoutSec = mapModeTimeoutSec,
         mapModeRecenterOnExit = mapModeRecenterOnExit,
+        mapPanStepX = mapPanStepX,
+        mapPanStepY = mapPanStepY,
     )
 
     private fun save(key: String, value: String) {
@@ -118,7 +122,7 @@ class WebRepository : Repository {
         val s = transform(settingsState.value).copy(connectionType = ConnectionType.SIMULATOR)
         settingsState.value = s
         save("obd.settings", json.encodeToString(WebSettings(s.alwaysShowToolbar, s.lastPageId, s.gridStep, s.pollIntervalsMs, s.screenSize, s.sweepOnConnect, s.sweepCluster, Layout.SCALE,
-            s.mapKeys, s.mapModeTimeoutSec, s.mapModeRecenterOnExit)))
+            s.mapKeys, s.mapModeTimeoutSec, s.mapModeRecenterOnExit, s.mapPanStepX, s.mapPanStepY)))
     }
 
     override suspend fun saveDashboards(list: List<Dashboard>) {

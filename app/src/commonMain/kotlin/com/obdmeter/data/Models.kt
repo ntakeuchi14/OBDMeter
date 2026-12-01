@@ -72,6 +72,9 @@ data class AppSettings(
     val mapModeTimeoutSec: Float = 15f,
     /** 地図操作モードを抜けたら現在地に戻す */
     val mapModeRecenterOnExit: Boolean = true,
+    /** 地図操作モードで 1 回倒したときに動かす量 (地図の幅・高さに対する比率) 左右 / 上下 */
+    val mapPanStepX: Float = 0.2f,
+    val mapPanStepY: Float = 0.1f,
     /** レイアウト編集で、移動・大きさ変更を吸着させる間隔 ([Layout.GRID_STEPS]、単位) */
     val gridStep: Int = Layout.SCALE,
     /** 再現する画面の大きさ "幅x高さx倍率" (空 = 端末・ウィンドウの大きさのまま) */
@@ -400,7 +403,7 @@ data class GaugeDesign(
     val mapFadeH: Boolean = false,
     /** 上下の端をフェードアウト */
     val mapFadeV: Boolean = false,
-    /** フェードの幅 (地図の幅・高さに対する比率) */
+    /** フェードの片側の幅 (地図の幅・高さに対する比率。0.5 = 中央まで) */
     val mapFadeWidth: Float = 0.2f,
     /** フェードの色 (ページの背景に合わせる)。null = 黒 */
     val mapFadeColor: Long? = null,

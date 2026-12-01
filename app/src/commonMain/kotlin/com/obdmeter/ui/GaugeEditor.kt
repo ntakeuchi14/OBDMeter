@@ -2691,7 +2691,8 @@ private fun MapTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Uni
     SwitchLine("左右の端をフェードアウト", null, d.mapFadeH) { v -> update { it.copy(mapFadeH = v) } }
     SwitchLine("上下の端をフェードアウト", null, d.mapFadeV) { v -> update { it.copy(mapFadeV = v) } }
     if (d.mapFadeH || d.mapFadeV) {
-        SliderLine("フェードの幅", d.mapFadeWidth * 100, 2f..50f, "%.0f%%") { v -> update { it.copy(mapFadeWidth = snap(v, 1f) / 100f) } }
+        // 片側の幅 (100% = 中央まで)
+        SliderLine("フェードの幅 (100% = 中央まで)", d.mapFadeWidth * 200, 4f..100f, "%.0f%%") { v -> update { it.copy(mapFadeWidth = snap(v, 1f) / 200f) } }
         ColorLine("フェードの色 (ページの背景の色に合わせる)", d.mapFadeColor, Color.Black) { c -> update { it.copy(mapFadeColor = c) } }
         Hint("端をこの色に向かって溶け込ませます。ページの背景の色 (背景画像なら近い色) にすると、地図の端が消えたように見えます。")
     }

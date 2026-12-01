@@ -50,6 +50,8 @@ class DataStoreRepository(private val context: Context) : Repository {
         val MAP_KEYS = stringPreferencesKey("map_keys_json")
         val MAP_MODE_TIMEOUT = floatPreferencesKey("map_mode_timeout")
         val MAP_MODE_RECENTER = booleanPreferencesKey("map_mode_recenter")
+        val MAP_PAN_X = floatPreferencesKey("map_pan_x")
+        val MAP_PAN_Y = floatPreferencesKey("map_pan_y")
         /** 以前の版の吸着の間隔 (1/4 マス単位) */
         val GRID_STEP = intPreferencesKey("grid_step")
         /** 吸着の間隔 ([Layout.SCALE] 単位) */
@@ -129,6 +131,8 @@ class DataStoreRepository(private val context: Context) : Repository {
             p[Keys.MAP_KEYS] = json.encodeToString(s.mapKeys)
             p[Keys.MAP_MODE_TIMEOUT] = s.mapModeTimeoutSec
             p[Keys.MAP_MODE_RECENTER] = s.mapModeRecenterOnExit
+            p[Keys.MAP_PAN_X] = s.mapPanStepX
+            p[Keys.MAP_PAN_Y] = s.mapPanStepY
             p[Keys.GRID_STEP_UNITS] = s.gridStep
             p[Keys.SCREEN_SIZE] = s.screenSize
             p[Keys.GLOW_LINK] = s.glowLink.name
@@ -179,6 +183,8 @@ class DataStoreRepository(private val context: Context) : Repository {
             mapKeys = this[Keys.MAP_KEYS]?.let { runCatching { json.decodeFromString<Map<String, List<String>>>(it) }.getOrNull() } ?: d.mapKeys,
             mapModeTimeoutSec = this[Keys.MAP_MODE_TIMEOUT] ?: d.mapModeTimeoutSec,
             mapModeRecenterOnExit = this[Keys.MAP_MODE_RECENTER] ?: d.mapModeRecenterOnExit,
+            mapPanStepX = this[Keys.MAP_PAN_X] ?: d.mapPanStepX,
+            mapPanStepY = this[Keys.MAP_PAN_Y] ?: d.mapPanStepY,
             gridStep = this[Keys.GRID_STEP_UNITS] ?: this[Keys.GRID_STEP]?.let { it * (Layout.SCALE / Layout.OLD_SCALE) } ?: d.gridStep,
             screenSize = this[Keys.SCREEN_SIZE] ?: d.screenSize,
             glowLink = this[Keys.GLOW_LINK]?.let { n -> com.obdmeter.data.GlowLink.entries.firstOrNull { it.name == n } } ?: d.glowLink,

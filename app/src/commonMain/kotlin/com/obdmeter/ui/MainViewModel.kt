@@ -613,10 +613,10 @@ class MainViewModel(val core: AppCore) : ViewModel() {
                 bound(com.obdmeter.data.MapKeyAction.EXIT) || bound(com.obdmeter.data.MapKeyAction.TOGGLE) -> { exitMapMode(); return true }
                 bound(com.obdmeter.data.MapKeyAction.ZOOM_IN) -> com.obdmeter.ui.gauges.MapInput.Command.Zoom(0.5f)
                 bound(com.obdmeter.data.MapKeyAction.ZOOM_OUT) -> com.obdmeter.ui.gauges.MapInput.Command.Zoom(-0.5f)
-                bound(com.obdmeter.data.MapKeyAction.UP) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, -0.25f)
-                bound(com.obdmeter.data.MapKeyAction.DOWN) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, 0.25f)
-                bound(com.obdmeter.data.MapKeyAction.LEFT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(-0.25f, 0f)
-                bound(com.obdmeter.data.MapKeyAction.RIGHT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0.25f, 0f)
+                bound(com.obdmeter.data.MapKeyAction.UP) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, -s.mapPanStepY)
+                bound(com.obdmeter.data.MapKeyAction.DOWN) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(0f, s.mapPanStepY)
+                bound(com.obdmeter.data.MapKeyAction.LEFT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(-s.mapPanStepX, 0f)
+                bound(com.obdmeter.data.MapKeyAction.RIGHT) -> com.obdmeter.ui.gauges.MapInput.Command.Pan(s.mapPanStepX, 0f)
                 // 割り当ての無い入力も、地図操作モードの間はページめくりに使わない
                 else -> { touchMapMode(); return delta != 0 }
             }

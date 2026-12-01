@@ -820,6 +820,21 @@ private fun MapKeySection(vm: MainViewModel) {
         value = timeout, onValueChange = { timeout = it }, valueRange = 5f..60f,
         onValueChangeFinished = { vm.updateSettings { it.copy(mapModeTimeoutSec = timeout.roundToInt().toFloat()) } },
     )
+    // 1 回倒したときに動かす量 (左右・上下)
+    for ((label, cur, setter) in listOf<Triple<String, Float, (AppSettings, Float) -> AppSettings>>(
+        Triple("1 回で動かす量 (左右)", s.mapPanStepX) { st, v -> st.copy(mapPanStepX = v) },
+        Triple("1 回で動かす量 (上下)", s.mapPanStepY) { st, v -> st.copy(mapPanStepY = v) },
+    )) {
+        var step by remember(cur) { mutableStateOf(cur) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), fontSize = 14.sp)
+            Text("地図の ${(step * 100).roundToInt()}%", fontSize = 13.sp, color = GaugeColors.SubText)
+        }
+        Slider(
+            value = step, onValueChange = { step = it }, valueRange = 0.02f..0.5f,
+            onValueChangeFinished = { val v = (step * 100).roundToInt() / 100f; vm.updateSettings { setter(it, v) } },
+        )
+    }
     SwitchRow("抜けたら現在地に戻す", "OFF にすると、動かした地図のまま (しばらくさわらなければ地図の設定の秒数で戻ります)", s.mapModeRecenterOnExit) { v ->
         vm.updateSettings { it.copy(mapModeRecenterOnExit = v) }
     }
