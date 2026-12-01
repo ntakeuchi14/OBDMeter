@@ -233,8 +233,14 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
             // 動かした地図を現在地に戻す
             Box(Modifier.align(Alignment.BottomCenter).padding(6.dp)) { MapButton("現在地") { control.follow = true; touchedAt = nowMs() } }
         }
+        // ナビゲーション中: 上に次に曲がる所、下に残り
+        val guidance by com.obdmeter.nav.Navigator.guidance.collectAsState()
+        guidance?.let { g -> NavBanner(g, Modifier.align(Alignment.TopStart).padding(6.dp)) }
         if (controlsVisible) {
-            androidx.compose.foundation.layout.Row(Modifier.align(Alignment.TopCenter).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.align(Alignment.TopCenter).padding(start = 6.dp, end = 6.dp, bottom = 6.dp, top = if (guidance != null) 64.dp else 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 MapButton("＋") { val (z, t) = current(); set(z + 1f, t) }
                 MapButton("－") { val (z, t) = current(); set(z - 1f, t) }
                 // 傾き: 真上 → 斜め → 強めの斜め
@@ -251,4 +257,50 @@ private fun MapButton(label: String, onClick: () -> Unit) {
         Modifier.size(40.dp).background(Color(0xCC1B2128), RoundedCornerShape(8.dp)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = Color.White, fontSize = if (label.length > 1) 11.sp else 18.sp) }
+}
+
+
+/** ナビゲーションの案内 (次に曲がる所の矢印・距離・案内文と、目的地までの残り) */
+@Composable
+private fun NavBanner(g: com.obdmeter.nav.NavGuidance, modifier: Modifier) {
+    val nav = com.obdmeter.nav.Navigator
+    val next = g.route.steps.getOrNull(g.stepIndex + 1)
+    androidx.compose.foundation.layout.Row(
+        modifier.background(Color(0xE61B2128), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!g.arrived && !g.rerouting) {
+            val angle = nav.maneuverAngle(next?.maneuver ?: "STRAIGHT")
+            Canvas(Modifier.size(36.dp)) {
+                // 曲がる向きの矢印 (下から伸びて、曲がる方へ)
+                val s = size.minDimension
+                val c = Offset(size.width / 2f, size.height * 0.62f)
+                val stroke = s * 0.13f
+                drawLine(Color.White, Offset(c.x, size.height * 0.95f), c, stroke)
+                val rad = (angle - 90f) * kotlin.math.PI.toFloat() / 180f
+                val tip = Offset(c.x + kotlin.math.cos(rad) * s * 0.42f, c.y + kotlin.math.sin(rad) * s * 0.42f)
+                drawLine(Color.White, c, tip, stroke)
+                val head = s * 0.2f
+                val back = rad + kotlin.math.PI.toFloat()
+                val p1 = Offset(tip.x + kotlin.math.cos(back - 0.6f) * head, tip.y + kotlin.math.sin(back - 0.6f) * head)
+                val p2 = Offset(tip.x + kotlin.math.cos(back + 0.6f) * head, tip.y + kotlin.math.sin(back + 0.6f) * head)
+                drawPath(Path().apply { moveTo(tip.x, tip.y); lineTo(p1.x, p1.y); lineTo(p2.x, p2.y); close() }, Color.White)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        }
+        Column {
+            when {
+                g.arrived -> Text("目的地に到着しました", color = Color.White, fontSize = 15.sp)
+                g.rerouting -> Text("経路を探し直しています…", color = Color.White, fontSize = 14.sp)
+                else -> {
+                    Text(nav.formatDistance(g.toNextM), color = Color.White, fontSize = 18.sp)
+                    Text(next?.instruction?.ifEmpty { null } ?: "道なりに進む", color = Color(0xFFDDE3E8), fontSize = 12.sp, maxLines = 2)
+                }
+            }
+            if (!g.arrived) Text(
+                "残り ${nav.formatDistance(g.remainingM)}・約 ${nav.formatDuration(g.remainingS)}",
+                color = Color(0xFF9AA7B4), fontSize = 11.sp,
+            )
+        }
+    }
 }

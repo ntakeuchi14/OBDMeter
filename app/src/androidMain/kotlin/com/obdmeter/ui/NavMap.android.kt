@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     val context = LocalContext.current
     val cameraFor by androidx.compose.runtime.rememberUpdatedState(camera)
     val apiKey = remember { mapsApiKey(context) }
+    remember { com.obdmeter.nav.NavService.init(context) }
     if (apiKey.isBlank()) {
         Notice(modifier, dark, "Google マップの API キーが設定されていません")
         return
@@ -66,7 +68,11 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     // 進行方向: 動いているとき (約 5 km/h 以上) の GPS の向き。止まったら最後の向きのまま
     var bearing by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(location) {
-        location?.let { if (it.hasBearing() && it.speed > 1.4f) bearing = it.bearing }
+        location?.let {
+            if (it.hasBearing() && it.speed > 1.4f) bearing = it.bearing
+            // ナビゲーション: 現在地から次に曲がる所・残りを計算
+            com.obdmeter.nav.Navigator.onLocation(com.obdmeter.nav.GeoPoint(it.latitude, it.longitude), if (it.hasSpeed()) it.speed * 3.6f else null)
+        }
     }
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -77,6 +83,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         }.apply { onCreate(null) }
     }
     var map by remember { mutableStateOf<GoogleMap?>(null) }
+    var routeLine by remember { mutableStateOf<com.google.android.gms.maps.model.Polyline?>(null) }
+    var destMarker by remember { mutableStateOf<com.google.android.gms.maps.model.Marker?>(null) }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
             when (e) {
@@ -128,6 +136,27 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     LaunchedEffect(map, granted) {
         val m = map ?: return@LaunchedEffect
         runCatching { m.isMyLocationEnabled = granted }
+    }
+    // ナビゲーション中の経路と目的地
+    val guidance by com.obdmeter.nav.Navigator.guidance.collectAsState()
+    val route = guidance?.route
+    val destination = guidance?.destination
+    LaunchedEffect(map, route, destination) {
+        val m = map ?: return@LaunchedEffect
+        routeLine?.remove(); routeLine = null
+        destMarker?.remove(); destMarker = null
+        if (route != null && route.points.size >= 2) {
+            routeLine = m.addPolyline(
+                com.google.android.gms.maps.model.PolylineOptions()
+                    .addAll(route.points.map { LatLng(it.lat, it.lng) })
+                    .color(0xE02F9BFF.toInt()).width(14f).geodesic(false)
+                    .jointType(com.google.android.gms.maps.model.JointType.ROUND)
+                    .startCap(com.google.android.gms.maps.model.RoundCap()).endCap(com.google.android.gms.maps.model.RoundCap())
+            )
+        }
+        if (destination != null) {
+            destMarker = m.addMarker(com.google.android.gms.maps.model.MarkerOptions().position(LatLng(destination.point.lat, destination.point.lng)).title(destination.name))
+        }
     }
     // 指・iDrive で地図を動かす
     LaunchedEffect(map, control) {
