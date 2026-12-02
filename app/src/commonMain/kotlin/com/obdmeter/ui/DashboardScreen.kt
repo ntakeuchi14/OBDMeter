@@ -298,6 +298,8 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
                 )
             }
         }
+        // 最大値を更新したあと、画面いっぱいに大きく (編集中は出さない)
+        if (!editing) com.obdmeter.ui.gauges.PeakPopOverlay(Modifier.matchParentSize())
         // 編集中: オブジェクト一覧と微調整パッド (メーターの上に重ねる。バーに重ならないよう上下に余白)
         if (editing && !selecting && current != null) {
             val focusGauge = current.gauges.firstOrNull { it.id == focusId }

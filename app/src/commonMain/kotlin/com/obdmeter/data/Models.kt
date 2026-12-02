@@ -359,6 +359,13 @@ data class GaugeDesign(
     /** 最大値の文字の位置のずれ (メーターの幅・高さに対する割合。右・下が +) */
     val peakTextX: Float = 0f,
     val peakTextY: Float = 0f,
+    /**
+     * 最大値を更新したら、落ち着いてから (更新が止まってから) しばらく大きく出す:
+     * "OFF" / "CARD" (メーターいっぱい) / "SCREEN" (画面いっぱい)
+     */
+    val peakPop: String = "OFF",
+    /** 大きく出す時間 (秒) */
+    val peakPopSec: Float = 3f,
 
     // ---- 数値・名前 ----
     val showValue: Boolean = true,

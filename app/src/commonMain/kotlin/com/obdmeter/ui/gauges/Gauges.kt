@@ -262,6 +262,8 @@ data class GaugeLook(
     val peakTextSize: Float = 1f,
     val peakTextX: Float = 0f,
     val peakTextY: Float = 0f,
+    val peakPop: String = "OFF",
+    val peakPopSec: Float = 3f,
     val showValue: Boolean = true,
     val valueColor: Color = GaugeColors.Text,
     val valuePosition: Float = 0.42f,
@@ -427,7 +429,11 @@ fun GaugeCard(
         peakHolder[0] = PeakStore.values[keepKey] ?: Double.NaN
         PeakStore.times[keepKey]?.let { peakAt[0] = it }
     }
+    // 最大値を大きく出す: 上がり始めたときの最大値 (上がり続けている間は同じ)
+    val popWanted = look.showPeak && look.peakPop != "OFF" && (look.showPeakValue || style == GaugeStyle.DIGITAL)
+    val riseBase = remember { doubleArrayOf(Double.NaN) }
     if (look.showPeak && peakAllowed && value != null && !unsupported && (peakHolder[0].isNaN() || value > peakHolder[0])) {
+        if (com.obdmeter.util.nowMs() - peakAt[0] > PeakPop.SETTLE_MS) riseBase[0] = peakHolder[0]
         peakHolder[0] = value
         peakAt[0] = com.obdmeter.util.nowMs()
         keepKey?.let { PeakStore.values[it] = value; PeakStore.times[it] = peakAt[0] }
@@ -454,6 +460,29 @@ fun GaugeCard(
         androidx.compose.runtime.LaunchedEffect(Unit) { peakReturn.snapTo(0f) }
     }
     val ret = peakReturn.value
+    // 最大値を更新して、更新が止まったら (値が下がって落ち着いたら) しばらく大きく出す
+    // (接続直後・リセット直後の最初の値や、少しだけの更新では出さない)
+    var popUntil by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val popFonts = rememberGaugeFonts(look)
+    if (popWanted && peak != null) {
+        val at = peakAt[0]
+        androidx.compose.runtime.LaunchedEffect(at) {
+            popUntil = 0L
+            PeakPop.hide(peakKey)
+            val base = riseBase[0]
+            val p = peakHolder[0]
+            if (base.isNaN() || p.isNaN() || p - base < (def.max - def.min) * PeakPop.MIN_RISE) return@LaunchedEffect
+            kotlinx.coroutines.delay(PeakPop.SETTLE_MS)
+            val ms = (look.peakPopSec * 1000).toLong()
+            if (look.peakPop == "SCREEN" && peakKey != null) {
+                PeakPop.show(PeakPop.Info(peakKey, def.shortName, "MAX " + def.format(p), def.unitText, look.peakTextColor, popFonts.value, ms))
+            } else {
+                popUntil = com.obdmeter.util.nowMs() + ms
+                kotlinx.coroutines.delay(ms)
+                popUntil = 0L
+            }
+        }
+    }
     // 最大値針は針の層 (ほかのメーターより手前、本当の針の 1 つ奥) に描くので、その層へ値を渡す
     if (needleState != null) {
         val pn = peak?.takeIf { look.peakNeedle && style == GaugeStyle.ANALOG }
@@ -503,6 +532,12 @@ fun GaugeCard(
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
             GaugeStyle.MAP -> MapObject(look, Modifier.fillMaxSize(), id = peakKey, interactive = interactive)
             GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
+        }
+        // 最大値を更新したあと: メーターいっぱいに大きく
+        if (popUntil > 0L && peak != null) {
+            androidx.compose.runtime.key(popUntil) {
+                PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakTextColor, fonts.value, look.peakPopSec, Modifier.fillMaxSize(), card = true)
+            }
         }
     }
 }

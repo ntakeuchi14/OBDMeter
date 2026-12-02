@@ -1159,6 +1159,16 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
             SliderLine("最大値の文字の大きさ", d.peakTextSize * 100, 30f..400f, "%.0f%%") { v -> update { it.copy(peakTextSize = snap(v, 5f) / 100f) } }
             SliderLine("最大値の文字の横位置 (右が +)", d.peakTextX * 100, -100f..100f, "%.0f") { v -> update { it.copy(peakTextX = snap(v, 1f) / 100f) } }
             SliderLine("最大値の文字の縦位置 (下が +)", d.peakTextY * 100, -100f..100f, "%.0f") { v -> update { it.copy(peakTextY = snap(v, 1f) / 100f) } }
+            Text("最大値を更新したら大きく出す", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                for ((key, label) in listOf("OFF" to "出さない", "CARD" to "メーターいっぱい", "SCREEN" to "画面いっぱい")) {
+                    FilterChip(d.peakPop == key, { update { it.copy(peakPop = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+                }
+            }
+            if (d.peakPop != "OFF") {
+                SliderLine("大きく出す時間", d.peakPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(peakPopSec = snap(v, 0.5f)) } }
+                Hint("最大値を更新し、更新が止まってから (1 秒後) 出します。上がっている間は出しません。接続した直後の最初の値や、目盛りの幅の 3% 未満の更新では出しません")
+            }
         }
     }
 }

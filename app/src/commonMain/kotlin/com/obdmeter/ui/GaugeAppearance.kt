@@ -209,6 +209,8 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         peakTextSize = peakTextSize.coerceIn(0.3f, 4f),
         peakTextX = peakTextX.coerceIn(-1f, 1f),
         peakTextY = peakTextY.coerceIn(-1f, 1f),
+        peakPop = peakPop,
+        peakPopSec = peakPopSec.coerceIn(0.5f, 30f),
         showValue = showValue,
         // デジタル表示はメーター色を数値の色にする (以前からの動作)
         valueColor = valueColor.color(if (style == GaugeStyle.DIGITAL && color != null) accent else GaugeColors.Text),
