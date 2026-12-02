@@ -366,6 +366,8 @@ data class GaugeDesign(
     val peakPop: String = "OFF",
     /** 大きく出す時間 (秒) */
     val peakPopSec: Float = 3f,
+    /** 上がっている間も出す (下がって更新が止まってから [peakPopSec] で消す) */
+    val peakPopLive: Boolean = false,
 
     // ---- 数値・名前 ----
     val showValue: Boolean = true,

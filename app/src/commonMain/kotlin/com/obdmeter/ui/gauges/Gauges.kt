@@ -264,6 +264,7 @@ data class GaugeLook(
     val peakTextY: Float = 0f,
     val peakPop: String = "OFF",
     val peakPopSec: Float = 3f,
+    val peakPopLive: Boolean = false,
     val showValue: Boolean = true,
     val valueColor: Color = GaugeColors.Text,
     val valuePosition: Float = 0.42f,
@@ -433,7 +434,9 @@ fun GaugeCard(
     val popWanted = look.showPeak && look.peakPop != "OFF" && (look.showPeakValue || style == GaugeStyle.DIGITAL)
     val riseBase = remember { doubleArrayOf(Double.NaN) }
     if (look.showPeak && peakAllowed && value != null && !unsupported && (peakHolder[0].isNaN() || value > peakHolder[0])) {
-        if (com.obdmeter.util.nowMs() - peakAt[0] > PeakPop.SETTLE_MS) riseBase[0] = peakHolder[0]
+        // 上がり始め: その前の最大値から数える (最大値が無い (接続直後・リセット直後) ときは最初の値から)
+        if (peakHolder[0].isNaN() || com.obdmeter.util.nowMs() - peakAt[0] > PeakPop.SETTLE_MS)
+            riseBase[0] = if (peakHolder[0].isNaN()) value else peakHolder[0]
         peakHolder[0] = value
         peakAt[0] = com.obdmeter.util.nowMs()
         keepKey?.let { PeakStore.values[it] = value; PeakStore.times[it] = peakAt[0] }
@@ -462,24 +465,38 @@ fun GaugeCard(
     val ret = peakReturn.value
     // 最大値を更新して、更新が止まったら (値が下がって落ち着いたら) しばらく大きく出す
     // (接続直後・リセット直後の最初の値や、少しだけの更新では出さない)
-    var popUntil by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    var popVisible by remember { mutableStateOf(false) }
     val popFonts = rememberGaugeFonts(look)
+    // ページを切り替えたら (メーターが消えたら) 画面いっぱいの表示も消す
+    androidx.compose.runtime.DisposableEffect(peakKey) { onDispose { PeakPop.hide(peakKey) } }
     if (popWanted && peak != null) {
         val at = peakAt[0]
         androidx.compose.runtime.LaunchedEffect(at) {
-            popUntil = 0L
-            PeakPop.hide(peakKey)
+            val screen = look.peakPop == "SCREEN" && peakKey != null
+            fun show(p: Double) {
+                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, "MAX " + def.format(p), def.unitText, look.peakTextColor, popFonts.value))
+                else popVisible = true
+            }
+            fun hide() { PeakPop.hide(peakKey); popVisible = false }
             val base = riseBase[0]
             val p = peakHolder[0]
-            if (base.isNaN() || p.isNaN() || p - base < (def.max - def.min) * PeakPop.MIN_RISE) return@LaunchedEffect
-            kotlinx.coroutines.delay(PeakPop.SETTLE_MS)
+            val showing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
+            val enough = !base.isNaN() && !p.isNaN() && p - base >= (def.max - def.min) * PeakPop.MIN_RISE
             val ms = (look.peakPopSec * 1000).toLong()
-            if (look.peakPop == "SCREEN" && peakKey != null) {
-                PeakPop.show(PeakPop.Info(peakKey, def.shortName, "MAX " + def.format(p), def.unitText, look.peakTextColor, popFonts.value, ms))
+            if (look.peakPopLive) {
+                // 上がっている間も出し続け (値は今の最大値)、更新が止まってから決めた時間で消す
+                if (!enough && !showing) return@LaunchedEffect
+                show(p)
+                kotlinx.coroutines.delay(PeakPop.SETTLE_MS + ms)
+                hide()
             } else {
-                popUntil = com.obdmeter.util.nowMs() + ms
+                // 上がっている間は出さない。更新が止まってから決めた時間だけ出す
+                hide()
+                if (!enough) return@LaunchedEffect
+                kotlinx.coroutines.delay(PeakPop.SETTLE_MS)
+                show(p)
                 kotlinx.coroutines.delay(ms)
-                popUntil = 0L
+                hide()
             }
         }
     }
@@ -534,10 +551,8 @@ fun GaugeCard(
             GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
         }
         // 最大値を更新したあと: メーターいっぱいに大きく
-        if (popUntil > 0L && peak != null) {
-            androidx.compose.runtime.key(popUntil) {
-                PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakTextColor, fonts.value, look.peakPopSec, Modifier.fillMaxSize(), card = true)
-            }
+        if (popWanted && peak != null && look.peakPop == "CARD") {
+            PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakTextColor, fonts.value, popVisible, Modifier.fillMaxSize(), card = true)
         }
     }
 }

@@ -1166,8 +1166,12 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
                 }
             }
             if (d.peakPop != "OFF") {
-                SliderLine("大きく出す時間", d.peakPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(peakPopSec = snap(v, 0.5f)) } }
-                Hint("最大値を更新し、更新が止まってから (1 秒後) 出します。上がっている間は出しません。接続した直後の最初の値や、目盛りの幅の 3% 未満の更新では出しません")
+                SwitchLine("上がっている間も出す", "最大値を更新している間も出し続け (数字も今の最大値に変わります)、更新が止まってから下の時間で消します", d.peakPopLive) { v ->
+                    update { it.copy(peakPopLive = v) }
+                }
+                SliderLine(if (d.peakPopLive) "更新が止まってから消すまで" else "大きく出す時間", d.peakPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(peakPopSec = snap(v, 0.5f)) } }
+                Hint(if (d.peakPopLive) "目盛りの幅の 3% 以上上がったら出します (少しだけの更新では出しません)"
+                    else "最大値を更新し、更新が止まってから (1 秒後) 出します。上がっている間は出しません。目盛りの幅の 3% 未満の更新では出しません")
             }
         }
     }

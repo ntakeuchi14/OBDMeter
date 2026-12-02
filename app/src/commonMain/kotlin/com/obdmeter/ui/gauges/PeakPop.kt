@@ -40,11 +40,10 @@ object PeakPop {
     /** 少しだけの更新では出さない (目盛りの幅に対する割合) */
     const val MIN_RISE = 0.03
 
-    /** 画面いっぱいに出す最大値 ([key] = メーター) */
+    /** 画面いっぱいに出す最大値 ([key] = メーター。[visible] = false で消えていく) */
     data class Info(
         val key: String, val name: String, val text: String, val unit: String,
-        val color: Color, val font: FontFamily, val durationMs: Long,
-        val shownAt: Long = com.obdmeter.util.nowMs(),
+        val color: Color, val font: FontFamily, val visible: Boolean = true,
     )
 
     var current by mutableStateOf<Info?>(null)
@@ -52,35 +51,26 @@ object PeakPop {
 
     fun show(info: Info) { current = info }
 
-    /** メーター [key] のを消す (また更新し始めた) */
-    fun hide(key: String?) { if (key != null && current?.key == key) current = null }
-
-    fun clear() { current = null }
+    /** メーター [key] のを消す */
+    fun hide(key: String?) { val c = current; if (key != null && c != null && c.key == key && c.visible) current = c.copy(visible = false) }
 }
 
 /** 画面いっぱいの最大値 (ダッシュボードの一番手前に置く。タッチは受け取らない) */
 @Composable
 fun PeakPopOverlay(modifier: Modifier) {
     val info = PeakPop.current ?: return
-    androidx.compose.runtime.key(info.shownAt) {
-        LaunchedEffect(Unit) {
-            kotlinx.coroutines.delay(info.durationMs + 400)
-            if (PeakPop.current === info) PeakPop.clear()
-        }
-        PeakPopText(info.text, info.unit, info.name, info.color, info.font, info.durationMs / 1000f, modifier, card = false)
-    }
+    PeakPopText(info.text, info.unit, info.name, info.color, info.font, info.visible, modifier, card = false)
 }
 
-/** 大きな最大値 (出てきて、[sec] 秒たったら消える)。[name] があれば上に項目名 */
+/** 大きな最大値 ([visible] で出てくる・消えていく)。[name] があれば上に項目名 */
 @Composable
-internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, sec: Float, modifier: Modifier, card: Boolean) {
+internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, visible: Boolean, modifier: Modifier, card: Boolean) {
     val anim = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        anim.animateTo(1f, tween(250, easing = FastOutSlowInEasing))
-        kotlinx.coroutines.delay(max(0L, (sec * 1000).toLong() - 650L))
-        anim.animateTo(0f, tween(400))
+    LaunchedEffect(visible) {
+        anim.animateTo(if (visible) 1f else 0f, tween(if (visible) 250 else 400, easing = FastOutSlowInEasing))
     }
     val a = anim.value
+    if (a <= 0f && !visible) return
     val density = LocalDensity.current
     BoxWithConstraints(
         modifier.alpha(a).background(Color.Black.copy(alpha = if (card) 0.55f else 0.6f)),
