@@ -99,7 +99,9 @@ expect fun deviceScreenInfo(): String?
  */
 @Composable
 expect fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any,
-    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier)
+    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier,
+    /** メーターごとのキー (同じキーの地図はページを切り替えても取っておく。null = その場かぎり) */
+    key: String? = null)
 
 /** 地図の表示の設定 (配色・レイヤ) */
 data class MapOptions(val dark: Boolean, val traffic: Boolean, val type: String, val buildings: Boolean)

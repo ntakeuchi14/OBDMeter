@@ -19,9 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -46,7 +45,7 @@ import com.google.android.gms.maps.model.MapStyleOptions
 /** Google マップ (現在地を中心に、進行方向が上)。操作はできない (ダッシュボードの表示用) */
 @Composable
 actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any,
-    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier) {
+    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier, key: String?) {
     val dark = options.dark
     val context = LocalContext.current
     val cameraFor by androidx.compose.runtime.rememberUpdatedState(camera)
@@ -62,20 +61,17 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     LaunchedEffect(Unit) {
         if (!granted) launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    val location by rememberLocation(context, granted)
-    // 進行方向: 動いているとき (約 5 km/h 以上) の GPS の向き。止まったら最後の向きのまま
-    var bearing by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(location) {
-        location?.let { if (it.hasBearing() && it.speed > 1.4f) bearing = it.bearing }
+    // 現在地・進行方向はアプリで 1 つ (ページを切り替えても取り直さない。止まっていても最後の向きのまま)
+    DisposableEffect(granted) {
+        if (granted) LocationTracker.acquire(context)
+        onDispose { if (granted) LocationTracker.release() }
     }
+    val location by LocationTracker.location.collectAsState()
+    val bearing by LocationTracker.bearing.collectAsState()
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    val mapView = remember {
-        // タッチは受け取らない (地図の上・下のメーターのタップ、2 本指の操作はダッシュボード側で扱う)
-        object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)) {
-            override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
-        }.apply { onCreate(null) }
-    }
+    // 地図はメーターごとに取っておく (ページを切り替えても作り直さない。場所・ズーム・向きもそのまま)
+    val mapView = remember(key) { MapViewCache.get(context, key) }
     var map by remember { mutableStateOf<GoogleMap?>(null) }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
@@ -92,7 +88,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            runCatching { mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
+            // 取っておく地図は止めるだけ (壊すのは画面ごと閉じたとき)
+            runCatching { mapView.onPause(); mapView.onStop(); if (key == null) mapView.onDestroy() }
         }
     }
     LaunchedEffect(mapView) {
@@ -151,7 +148,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), if (follow) 600 else 250, null)
     }
     Box(modifier) {
-        AndroidView({ mapView }, Modifier.fillMaxSize())
+        AndroidView({ (mapView.parent as? android.view.ViewGroup)?.removeView(mapView); mapView }, Modifier.fillMaxSize())
         when {
             !granted -> Notice(Modifier.fillMaxSize(), dark, "位置情報の許可がありません (設定 → アプリ → 位置情報)")
             location == null -> Text(
@@ -179,26 +176,92 @@ private fun hasLocationPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-/** 現在地 (GPS と、あればネットワークの位置。0.5 秒ごと) */
-@SuppressLint("MissingPermission")
-@Composable
-private fun rememberLocation(context: Context, granted: Boolean) = produceState<Location?>(null, granted) {
-    if (!granted) return@produceState
-    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return@produceState
-    val listener = LocationListener { l ->
+/** 地図の View (タッチは受け取らない: 地図の上・下のメーターのタップ、2 本指の操作はダッシュボード側で扱う) */
+private fun newMapView(context: Context): MapView =
+    object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)) {
+        override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
+    }.apply { onCreate(null) }
+
+/** メーターごとの地図 (画面 (Activity・フロート表示) ごと)。画面が閉じたら捨てる */
+private object MapViewCache {
+    private class Entry(val context: java.lang.ref.WeakReference<Context>, val view: MapView)
+    private val entries = HashMap<String, Entry>()
+
+    fun get(context: Context, key: String?): MapView {
+        if (key == null) return newMapView(context)
+        purge()
+        val k = "${System.identityHashCode(context)}:$key"
+        entries[k]?.let { e -> if (e.context.get() === context) return e.view }
+        return newMapView(context).also { entries[k] = Entry(java.lang.ref.WeakReference(context), it) }
+    }
+
+    /** 閉じた画面の地図を捨てる */
+    private fun purge() {
+        val it = entries.entries.iterator()
+        while (it.hasNext()) {
+            val e = it.next().value
+            val c = e.context.get()
+            if (c == null || (c as? android.app.Activity)?.isDestroyed == true) {
+                runCatching { e.view.onDestroy() }
+                it.remove()
+            }
+        }
+    }
+}
+
+/**
+ * 現在地 (GPS と、あればネットワークの位置。0.5 秒ごと) と進行方向。アプリで 1 つ。
+ * 地図が出ている間は位置を取り、地図が消えてもしばらく (ページの切り替えの間) は取り続ける。
+ * 最後の位置・向きは残しておく (ページを戻したときにすぐ・同じ向きで出す)
+ */
+private object LocationTracker {
+    val location = kotlinx.coroutines.flow.MutableStateFlow<Location?>(null)
+    /** 進行方向: 動いているとき (約 5 km/h 以上) の GPS の向き。止まったら最後の向きのまま */
+    val bearing = kotlinx.coroutines.flow.MutableStateFlow(0f)
+    private var users = 0
+    private var lm: LocationManager? = null
+    private val handler = android.os.Handler(Looper.getMainLooper())
+    private val stopper = Runnable { stop() }
+    /** 地図が消えてから位置を取るのをやめるまで */
+    private const val LINGER_MS = 5 * 60_000L
+
+    private val listener = LocationListener { l ->
         // GPS の位置を優先 (ネットワークの位置は GPS が古いときだけ)
-        val cur = value
+        val cur = location.value
         if (cur == null || l.provider == LocationManager.GPS_PROVIDER || cur.provider != LocationManager.GPS_PROVIDER ||
-            l.time - cur.time > 5_000L) value = l
+            l.time - cur.time > 5_000L) {
+            location.value = l
+            if (l.hasBearing() && l.speed > 1.4f) bearing.value = l.bearing
+        }
     }
-    runCatching {
-        (lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { value = it }
-        if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener, Looper.getMainLooper())
-        if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
-            lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 0f, listener, Looper.getMainLooper())
+
+    @SuppressLint("MissingPermission")
+    fun acquire(context: Context) {
+        users++
+        handler.removeCallbacks(stopper)
+        if (lm != null) return
+        val m = context.applicationContext.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        runCatching {
+            if (location.value == null)
+                (m.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: m.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { location.value = it }
+            if (m.isProviderEnabled(LocationManager.GPS_PROVIDER))
+                m.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500L, 0f, listener, Looper.getMainLooper())
+            if (m.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+                m.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 0f, listener, Looper.getMainLooper())
+            lm = m
+        }
     }
-    awaitDispose { lm.removeUpdates(listener) }
+
+    fun release() {
+        users = (users - 1).coerceAtLeast(0)
+        if (users == 0) { handler.removeCallbacks(stopper); handler.postDelayed(stopper, LINGER_MS) }
+    }
+
+    private fun stop() {
+        if (users > 0) return
+        lm?.let { m -> runCatching { m.removeUpdates(listener) } }
+        lm = null
+    }
 }
 
 /** 暗い配色 (夜・ダッシュボード向け) */

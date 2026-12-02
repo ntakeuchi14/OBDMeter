@@ -131,6 +131,7 @@ window.obdMap = (function () {
       var m = maps[id] || create(id);
       m.outer.style.left = x + 'px'; m.outer.style.top = y + 'px';
       m.outer.style.width = w + 'px'; m.outer.style.height = h + 'px';
+      m.outer.style.display = '';
       if (m.w !== w || m.h !== h) { m.w = w; m.h = h; apply(m); }
     },
     options: function (id, dark, traffic, type, buildings) {
@@ -159,6 +160,11 @@ window.obdMap = (function () {
       if (!on && m.follow !== false) m.heading = heading;
       m.follow = on;
       apply(m);
+    },
+    // ページを切り替えたとき: 地図は捨てずに隠す (戻ったら同じ地図をそのまま出す)
+    hide: function (id) {
+      var m = maps[id];
+      if (m) m.outer.style.display = 'none';
     },
     remove: function (id) {
       var m = maps[id];

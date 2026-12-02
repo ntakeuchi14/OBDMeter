@@ -68,6 +68,18 @@ class MapControl {
     fun pan(d: Offset, animate: Boolean = false) { follow = false; _pans.tryEmit(Pan(d, animate)) }
 }
 
+/** 地図ごとの表示の状態 (ズーム・傾きの上書き、さわった時刻、動かしたか)。ページを切り替えても残す */
+internal class MapUiState {
+    var override by mutableStateOf<Pair<Float, Float>?>(null)
+    var touchedAt by mutableStateOf(0L)
+    val control = MapControl()
+}
+
+internal object MapUiStates {
+    private val states = HashMap<String, MapUiState>()
+    fun get(id: String): MapUiState = states.getOrPut(id) { MapUiState() }
+}
+
 /** 地図のボタンを出す合図 (ダッシュボードで地図をタップしたとき。キーはメーター) */
 internal object MapControls {
     val shownAt = mutableStateMapOf<String, Long>()
@@ -92,9 +104,11 @@ internal fun autoCamera(look: GaugeLook, speedKmh: Float?): Pair<Float, Float> {
  */
 @Composable
 internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, interactive: Boolean = false) {
+    // メーターごとの状態 (ページを切り替えても残す)
+    val st = remember(id) { id?.let { MapUiStates.get(it) } ?: MapUiState() }
     // 上書き (null = 自動・設定の値)
-    var override by remember { mutableStateOf<Pair<Float, Float>?>(null) }
-    var touchedAt by remember { mutableStateOf(0L) }
+    var override by st::override
+    var touchedAt by st::touchedAt
     var lastAuto by remember { mutableStateOf(autoCamera(look, null)) }
     fun current() = override ?: lastAuto
     fun set(z: Float, t: Float) {
@@ -118,7 +132,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
         if (left > 0) { kotlinx.coroutines.delay(left); controlsVisible = false }
     }
     val options = MapOptions(look.mapDark, look.mapTraffic, look.mapType, look.mapBuildings)
-    val control = remember { MapControl() }
+    val control = st.control
     var boxSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val mapMode by MapInput.mode.collectAsState()
     // iDrive などからの操作 (地図操作モード)
@@ -181,7 +195,7 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
             } else Modifier
         )
     ) {
-        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), control, Modifier.fillMaxSize())
+        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), control, Modifier.fillMaxSize(), key = id)
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
             // フェード: 端の色から透明へ (地図の端をページの背景になじませる)

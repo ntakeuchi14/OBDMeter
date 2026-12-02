@@ -31,6 +31,7 @@ private fun jsMapOptions(id: String, dark: Boolean, traffic: Boolean, type: Stri
     js("window.obdMap.options(id, dark, traffic, type, buildings)")
 private fun jsMapCamera(id: String, zoom: Double, tilt: Double): Unit = js("window.obdMap.camera(id, zoom, tilt)")
 private fun jsMapRemove(id: String): Unit = js("window.obdMap.remove(id)")
+private fun jsMapHide(id: String): Unit = js("window.obdMap.hide(id)")
 private fun jsMapPan(id: String, dx: Double, dy: Double): Unit = js("window.obdMap.pan(id, dx, dy)")
 private fun jsMapFollow(id: String, on: Boolean): Unit = js("window.obdMap.follow(id, on)")
 private fun jsMapState(id: String): String = js("window.obdMap ? window.obdMap.state(id) : 'nokey'")
@@ -45,17 +46,18 @@ private var nextMapId = 0
  */
 @Composable
 actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float, Float>, cameraKey: Any,
-    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier) {
+    control: com.obdmeter.ui.gauges.MapControl, modifier: Modifier, key: String?) {
     val hasKey = remember { jsMapHasKey() }
     if (!hasKey) {
         Notice(modifier, options.dark, "地図: Google マップ (JavaScript) の API キーが設定されていません")
         return
     }
-    val id = remember { "map${nextMapId++}" }
+    // メーターごとの地図はページを切り替えても取っておく (隠すだけ)
+    val id = remember(key) { if (key != null) "gauge$key" else "map${nextMapId++}" }
     val cameraFor by rememberUpdatedState(camera)
     val density = LocalDensity.current.density
     var state by remember { mutableStateOf("waiting") }
-    DisposableEffect(id) { onDispose { jsMapRemove(id) } }
+    DisposableEffect(id) { onDispose { if (key != null) jsMapHide(id) else jsMapRemove(id) } }
     LaunchedEffect(id, options) { jsMapOptions(id, options.dark, options.traffic, options.type, options.buildings) }
     // 指・iDrive で地図を動かす (画面の px → CSS の px)
     LaunchedEffect(id, control) { control.pans.collect { p -> jsMapPan(id, (p.d.x / density).toDouble(), (p.d.y / density).toDouble()) } }
