@@ -32,6 +32,7 @@ private fun jsMapOptions(id: String, dark: Boolean, traffic: Boolean, type: Stri
 private fun jsMapCamera(id: String, zoom: Double, tilt: Double): Unit = js("window.obdMap.camera(id, zoom, tilt)")
 private fun jsMapRemove(id: String): Unit = js("window.obdMap.remove(id)")
 private fun jsMapHide(id: String): Unit = js("window.obdMap.hide(id)")
+private fun jsMapShow(id: String): Unit = js("window.obdMap.show(id)")
 private fun jsMapPan(id: String, dx: Double, dy: Double): Unit = js("window.obdMap.pan(id, dx, dy)")
 private fun jsMapFollow(id: String, on: Boolean): Unit = js("window.obdMap.follow(id, on)")
 private fun jsMapState(id: String): String = js("window.obdMap ? window.obdMap.state(id) : 'nokey'")
@@ -69,6 +70,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
             val s = jsMapSpeed().takeIf { it >= 0.0 }?.toFloat()
             val (z, t) = cameraFor(s)
             jsMapCamera(id, z.toDouble(), t.toDouble())
+            // 隠したあと同じ場所で出し直したとき (置き直しが来ないことがある) も見えるように
+            jsMapShow(id)
             state = jsMapState(id)
             delay(500)
         }

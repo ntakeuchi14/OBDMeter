@@ -131,7 +131,7 @@ window.obdMap = (function () {
       var m = maps[id] || create(id);
       m.outer.style.left = x + 'px'; m.outer.style.top = y + 'px';
       m.outer.style.width = w + 'px'; m.outer.style.height = h + 'px';
-      m.outer.style.display = '';
+      if (m.outer.style.display === 'none') { m.outer.style.display = ''; apply(m); }
       if (m.w !== w || m.h !== h) { m.w = w; m.h = h; apply(m); }
     },
     options: function (id, dark, traffic, type, buildings) {
@@ -165,6 +165,10 @@ window.obdMap = (function () {
     hide: function (id) {
       var m = maps[id];
       if (m) m.outer.style.display = 'none';
+    },
+    show: function (id) {
+      var m = maps[id];
+      if (m && m.outer.style.display === 'none') { m.outer.style.display = ''; apply(m); }
     },
     remove: function (id) {
       var m = maps[id];

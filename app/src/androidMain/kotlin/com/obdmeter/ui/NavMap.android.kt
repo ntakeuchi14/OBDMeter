@@ -70,8 +70,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
     val bearing by LocationTracker.bearing.collectAsState()
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    // 地図はメーターごとに取っておく (ページを切り替えても作り直さない。場所・ズーム・向きもそのまま)
-    val mapView = remember(key) { MapViewCache.get(context, key) }
+    // 地図の View は毎回作るが、メーターごとに最後の場所・ズーム・傾き・向きから始める (ページを戻しても同じ見え方)
+    val mapView = remember(key) { newMapView(context, key?.let { LastCamera.of(it) }) }
     var map by remember { mutableStateOf<GoogleMap?>(null) }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
@@ -88,8 +88,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
-            // 取っておく地図は止めるだけ (壊すのは画面ごと閉じたとき)
-            runCatching { mapView.onPause(); mapView.onStop(); if (key == null) mapView.onDestroy() }
+            runCatching { mapView.onPause(); mapView.onStop(); mapView.onDestroy() }
         }
     }
     LaunchedEffect(mapView) {
@@ -99,6 +98,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
             m.uiSettings.isCompassEnabled = false
             m.uiSettings.isMapToolbarEnabled = false
             m.isBuildingsEnabled = true
+            // 最後の見え方を覚えておく (次にこのメーターの地図を作るとき、そこから始める)
+            if (key != null) m.setOnCameraIdleListener { LastCamera.set(key, m.cameraPosition) }
             map = m
         }
     }
@@ -148,7 +149,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         m.animateCamera(CameraUpdateFactory.newCameraPosition(pos), if (follow) 600 else 250, null)
     }
     Box(modifier) {
-        AndroidView({ (mapView.parent as? android.view.ViewGroup)?.removeView(mapView); mapView }, Modifier.fillMaxSize())
+        AndroidView({ mapView }, Modifier.fillMaxSize())
         when {
             !granted -> Notice(Modifier.fillMaxSize(), dark, "位置情報の許可がありません (設定 → アプリ → 位置情報)")
             location == null -> Text(
@@ -177,36 +178,17 @@ private fun hasLocationPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 /** 地図の View (タッチは受け取らない: 地図の上・下のメーターのタップ、2 本指の操作はダッシュボード側で扱う) */
-private fun newMapView(context: Context): MapView =
-    object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)) {
+private fun newMapView(context: Context, camera: CameraPosition?): MapView =
+    object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)
+        .also { o -> camera?.let { o.camera(it) } }) {
         override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
     }.apply { onCreate(null) }
 
-/** メーターごとの地図 (画面 (Activity・フロート表示) ごと)。画面が閉じたら捨てる */
-private object MapViewCache {
-    private class Entry(val context: java.lang.ref.WeakReference<Context>, val view: MapView)
-    private val entries = HashMap<String, Entry>()
-
-    fun get(context: Context, key: String?): MapView {
-        if (key == null) return newMapView(context)
-        purge()
-        val k = "${System.identityHashCode(context)}:$key"
-        entries[k]?.let { e -> if (e.context.get() === context) return e.view }
-        return newMapView(context).also { entries[k] = Entry(java.lang.ref.WeakReference(context), it) }
-    }
-
-    /** 閉じた画面の地図を捨てる */
-    private fun purge() {
-        val it = entries.entries.iterator()
-        while (it.hasNext()) {
-            val e = it.next().value
-            val c = e.context.get()
-            if (c == null || (c as? android.app.Activity)?.isDestroyed == true) {
-                runCatching { e.view.onDestroy() }
-                it.remove()
-            }
-        }
-    }
+/** メーターごとの最後の見え方 (場所・ズーム・傾き・向き) */
+private object LastCamera {
+    private val positions = HashMap<String, CameraPosition>()
+    fun of(key: String): CameraPosition? = positions[key]
+    fun set(key: String, p: CameraPosition) { positions[key] = p }
 }
 
 /**
