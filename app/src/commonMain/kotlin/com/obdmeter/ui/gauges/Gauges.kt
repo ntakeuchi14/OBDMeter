@@ -477,14 +477,16 @@ fun GaugeCard(
         androidx.compose.runtime.LaunchedEffect(at) {
             val screen = look.peakPop == "SCREEN" && peakKey != null
             fun show(p: Double) {
-                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, "MAX " + def.format(p), def.unitText, look.peakPopColor, popFonts.value, look.peakPopBg))
+                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, def.format(p), def.unitText, look.peakPopColor, popFonts.value, look.peakPopBg))
                 else popVisible = true
             }
             fun hide() { PeakPop.hide(peakKey); popVisible = false }
             val base = riseBase[0]
             val p = peakHolder[0]
             val showing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
-            val enough = !base.isNaN() && !p.isNaN() && p - base >= (def.max - def.min) * PeakPop.MIN_RISE
+            // 上がっている間も出すときは最大値を超えたらすぐ、そうでなければ目盛りの幅の 3% 以上上がったら
+            val enough = !base.isNaN() && !p.isNaN() &&
+                (if (look.peakPopLive) p > base else p - base >= (def.max - def.min) * PeakPop.MIN_RISE)
             val ms = (look.peakPopSec * 1000).toLong()
             if (look.peakPopLive) {
                 // 上がっている間も出し続け (値は今の最大値)、更新が止まってから決めた時間で消す
@@ -555,7 +557,7 @@ fun GaugeCard(
         }
         // 最大値を更新したあと: メーターいっぱいに大きく
         if (popWanted && peak != null && look.peakPop == "CARD") {
-            PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakPopColor, fonts.value, popVisible, Modifier.fillMaxSize(), look.peakPopBg)
+            PeakPopText(def.format(peak), def.unitText, null, look.peakPopColor, fonts.value, popVisible, Modifier.fillMaxSize(), look.peakPopBg)
         }
     }
 }
