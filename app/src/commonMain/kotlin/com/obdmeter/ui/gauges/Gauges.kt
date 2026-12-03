@@ -264,6 +264,9 @@ data class GaugeLook(
     val peakTextY: Float = 0f,
     val peakPop: String = "OFF",
     val peakPopSec: Float = 3f,
+    val peakPopColor: Color = GaugeColors.Peak,
+    /** 背景 (濃さ込み) */
+    val peakPopBg: Color = Color.Black.copy(alpha = 0.6f),
     val peakPopLive: Boolean = false,
     val showValue: Boolean = true,
     val valueColor: Color = GaugeColors.Text,
@@ -474,7 +477,7 @@ fun GaugeCard(
         androidx.compose.runtime.LaunchedEffect(at) {
             val screen = look.peakPop == "SCREEN" && peakKey != null
             fun show(p: Double) {
-                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, "MAX " + def.format(p), def.unitText, look.peakTextColor, popFonts.value))
+                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, "MAX " + def.format(p), def.unitText, look.peakPopColor, popFonts.value, look.peakPopBg))
                 else popVisible = true
             }
             fun hide() { PeakPop.hide(peakKey); popVisible = false }
@@ -552,7 +555,7 @@ fun GaugeCard(
         }
         // 最大値を更新したあと: メーターいっぱいに大きく
         if (popWanted && peak != null && look.peakPop == "CARD") {
-            PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakTextColor, fonts.value, popVisible, Modifier.fillMaxSize(), card = true)
+            PeakPopText("MAX " + def.format(peak), def.unitText, null, look.peakPopColor, fonts.value, popVisible, Modifier.fillMaxSize(), look.peakPopBg)
         }
     }
 }

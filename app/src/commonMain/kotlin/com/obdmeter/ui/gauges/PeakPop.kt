@@ -43,7 +43,7 @@ object PeakPop {
     /** 画面いっぱいに出す最大値 ([key] = メーター。[visible] = false で消えていく) */
     data class Info(
         val key: String, val name: String, val text: String, val unit: String,
-        val color: Color, val font: FontFamily, val visible: Boolean = true,
+        val color: Color, val font: FontFamily, val bg: Color, val visible: Boolean = true,
     )
 
     var current by mutableStateOf<Info?>(null)
@@ -59,12 +59,12 @@ object PeakPop {
 @Composable
 fun PeakPopOverlay(modifier: Modifier) {
     val info = PeakPop.current ?: return
-    PeakPopText(info.text, info.unit, info.name, info.color, info.font, info.visible, modifier, card = false)
+    PeakPopText(info.text, info.unit, info.name, info.color, info.font, info.visible, modifier, info.bg)
 }
 
 /** 大きな最大値 ([visible] で出てくる・消えていく)。[name] があれば上に項目名 */
 @Composable
-internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, visible: Boolean, modifier: Modifier, card: Boolean) {
+internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, visible: Boolean, modifier: Modifier, bg: Color) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         anim.animateTo(if (visible) 1f else 0f, tween(if (visible) 250 else 400, easing = FastOutSlowInEasing))
@@ -73,7 +73,7 @@ internal fun PeakPopText(text: String, unit: String, name: String?, color: Color
     if (a <= 0f && !visible) return
     val density = LocalDensity.current
     BoxWithConstraints(
-        modifier.alpha(a).background(Color.Black.copy(alpha = if (card) 0.55f else 0.6f)),
+        modifier.alpha(a).background(bg),
         contentAlignment = Alignment.Center,
     ) {
         val w = with(density) { maxWidth.toPx() }

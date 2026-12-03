@@ -368,6 +368,11 @@ data class GaugeDesign(
     val peakPopSec: Float = 3f,
     /** 上がっている間も出す (下がって更新が止まってから [peakPopSec] で消す) */
     val peakPopLive: Boolean = false,
+    /** 大きく出す最大値の文字の色 (null = 最大値の文字の色) */
+    val peakPopColor: Long? = null,
+    /** 大きく出すときの背景の色 (null = 黒) と濃さ (0 = 透明) */
+    val peakPopBgColor: Long? = null,
+    val peakPopBgAlpha: Float = 0.6f,
 
     // ---- 数値・名前 ----
     val showValue: Boolean = true,
@@ -764,6 +769,7 @@ fun GaugeDesign.withColorsFrom(o: GaugeDesign): GaugeDesign = copy(
     color = o.color, tickColor = o.tickColor, labelColor = o.labelColor, ringColor = o.ringColor,
     redZoneColor = o.redZoneColor, needleColor = o.needleColor, knobColor = o.knobColor,
     peakNeedleColor = o.peakNeedleColor, peakColor = o.peakColor, peakTextColor = o.peakTextColor,
+    peakPopColor = o.peakPopColor, peakPopBgColor = o.peakPopBgColor,
     valueColor = o.valueColor, nameColor = o.nameColor, unitColor = o.unitColor, faceColor = o.faceColor,
     barOffColor = o.barOffColor, barZoneColors = o.barZoneColors, barMidColor = o.barMidColor,
     trackColor = o.trackColor, arcTipColor = o.arcTipColor,

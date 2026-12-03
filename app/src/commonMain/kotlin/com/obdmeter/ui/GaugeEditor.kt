@@ -1169,6 +1169,10 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
                 SwitchLine("上がっている間も出す", "最大値を更新している間も出し続け (数字も今の最大値に変わります)、更新が止まってから下の時間で消します", d.peakPopLive) { v ->
                     update { it.copy(peakPopLive = v) }
                 }
+                val popDefault = d.peakTextColor?.let { Color(it) } ?: d.peakColor?.let { Color(it) } ?: GaugeColors.Peak
+                ColorLine("大きく出す文字の色 (既定 = 最大値の文字の色)", d.peakPopColor, popDefault) { c -> update { it.copy(peakPopColor = c) } }
+                ColorLine("大きく出すときの背景の色 (既定 = 黒)", d.peakPopBgColor, Color.Black) { c -> update { it.copy(peakPopBgColor = c) } }
+                SliderLine("背景の濃さ (0 = 透明)", d.peakPopBgAlpha * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(peakPopBgAlpha = snap(v, 5f) / 100f) } }
                 SliderLine(if (d.peakPopLive) "更新が止まってから消すまで" else "大きく出す時間", d.peakPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(peakPopSec = snap(v, 0.5f)) } }
                 Hint(if (d.peakPopLive) "目盛りの幅の 3% 以上上がったら出します (少しだけの更新では出しません)"
                     else "最大値を更新し、更新が止まってから (1 秒後) 出します。上がっている間は出しません。目盛りの幅の 3% 未満の更新では出しません")
