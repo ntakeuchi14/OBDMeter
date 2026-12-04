@@ -556,6 +556,8 @@ class MainViewModel(val core: AppCore) : ViewModel() {
 
     /** ダッシュボードが表示中で、レイアウト編集中でない (キーでページを切り替えてよい) */
     @Volatile var dashboardKeyNav = false
+    /** [dashboardKeyNav] を最後に有効にした画面 */
+    @Volatile var keyNavOwner: Any? = null
     private val _pageNav = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 16)
     /** ページ移動の要求 (-1 = 前、+1 = 次) */
     val pageNav: kotlinx.coroutines.flow.SharedFlow<Int> = _pageNav
@@ -607,6 +609,8 @@ class MainViewModel(val core: AppCore) : ViewModel() {
         val s = settings.value
         fun bound(a: com.obdmeter.data.MapKeyAction) = token in s.mapKeysFor(a)
         val map = com.obdmeter.ui.gauges.MapInput
+        // 地図の無いページ・ダッシュボード以外では地図操作モードを抜けて、ふつうに扱う
+        if (map.mode.value && (!dashboardKeyNav || !pageHasMap())) exitMapMode()
         if (map.mode.value) {
             log.log(com.obdmeter.core.CommLogger.Direction.INFO, "入力: $what (地図操作)")
             val cmd = when {

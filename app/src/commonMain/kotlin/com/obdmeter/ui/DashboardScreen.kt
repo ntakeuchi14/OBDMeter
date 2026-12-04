@@ -167,16 +167,27 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
 
     // 表示中のページの項目だけを読み出す
     // iDrive・方向キーでのページ切替 (最後のページの次は先頭に戻る)
+    // (画面が入れ替わるとき、新しい画面が有効にした後に古い画面が消えても、無効にしてしまわないように)
     DisposableEffect(editing) {
+        val owner = Any()
+        vm.keyNavOwner = owner
         vm.dashboardKeyNav = !editing
-        onDispose { vm.dashboardKeyNav = false }
+        onDispose { if (vm.keyNavOwner === owner) vm.dashboardKeyNav = false }
     }
     LaunchedEffect(Unit) {
         vm.pageNav.collect { d ->
             val n = pager.pageCount
-            if (n > 1) pager.animateScrollToPage((pager.currentPage + d).mod(n))
+            // めくっている途中に指でさわる・地図を動かすなどで止められても、受け付けをやめない
+            // (止められると例外になり、受け付けが終わってページを切り替えられなくなっていた)
+            if (n > 1) try {
+                pager.animateScrollToPage((pager.currentPage + d).mod(n))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                kotlinx.coroutines.currentCoroutineContext().let { c -> if (c[kotlinx.coroutines.Job]?.isActive == false) throw e }
+            }
         }
     }
+    // ページを変えたら地図操作モードを抜ける (地図の無いページでダイヤル・カーソルが効かなくならないように)
+    LaunchedEffect(current?.id) { vm.exitMapMode() }
 
     // 最後に表示していたページから始める (戻すまでは表示中のページを記録しない)
     var pageRestored by remember { mutableStateOf(false) }
