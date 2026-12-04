@@ -373,6 +373,8 @@ data class GaugeDesign(
     /** 大きく出すときの背景の色 (null = 黒) と濃さ (0 = 透明) */
     val peakPopBgColor: Long? = null,
     val peakPopBgAlpha: Float = 0.6f,
+    /** 大きく出す最大値の最低値 (最大値がこの値以上のときだけ出す。null = 指定なし) */
+    val peakPopMin: Double? = null,
 
     // ---- 数値・名前 ----
     val showValue: Boolean = true,

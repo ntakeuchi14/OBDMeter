@@ -264,6 +264,7 @@ data class GaugeLook(
     val peakTextY: Float = 0f,
     val peakPop: String = "OFF",
     val peakPopSec: Float = 3f,
+    val peakPopMin: Double? = null,
     val peakPopColor: Color = GaugeColors.Peak,
     /** 背景 (濃さ込み) */
     val peakPopBg: Color = Color.Black.copy(alpha = 0.6f),
@@ -485,7 +486,7 @@ fun GaugeCard(
             val p = peakHolder[0]
             val showing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
             // 上がっている間も出すときは最大値を超えたらすぐ、そうでなければ目盛りの幅の 3% 以上上がったら
-            val enough = !base.isNaN() && !p.isNaN() &&
+            val enough = !base.isNaN() && !p.isNaN() && (look.peakPopMin == null || p >= look.peakPopMin) &&
                 (if (look.peakPopLive) p > base else p - base >= (def.max - def.min) * PeakPop.MIN_RISE)
             val ms = (look.peakPopSec * 1000).toLong()
             if (look.peakPopLive) {

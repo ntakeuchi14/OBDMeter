@@ -1109,6 +1109,34 @@ private fun RingSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -
     }
 }
 
+/** 大きく出す最大値の最低値 (空欄 = 指定なし) */
+@Composable
+private fun PeakPopMinField(value: Double?, onChange: (Double?) -> Unit) {
+    fun fmt(v: Double?) = v?.let { if (it == kotlin.math.floor(it)) it.toLong().toString() else it.toString() } ?: ""
+    var text by remember { mutableStateOf(fmt(value)) }
+    // ほかから変わったとき (発光 ON / OFF の切り替えなど) だけ入れ直す (入力中の "3." などは崩さない)
+    if (text.trim().toDoubleOrNull() != value && !(text.isBlank() && value == null)) {
+        val t = text.trim()
+        if (!(t.isNotEmpty() && t.toDoubleOrNull() == null)) text = fmt(value)
+    }
+    val parsed = text.trim().takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+    val bad = text.isNotBlank() && parsed == null
+    OutlinedTextField(
+        value = text,
+        onValueChange = { t ->
+            text = t
+            val v = t.trim()
+            if (v.isEmpty()) onChange(null) else v.toDoubleOrNull()?.let(onChange)
+        },
+        label = { Text("大きく出す最低値 (空欄 = 指定なし)") },
+        isError = bad,
+        supportingText = { Text(if (bad) "数を入れてください" else "最大値がこの値以上のときだけ大きく出します (項目の値・単位で)", fontSize = 11.sp) },
+        singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+    )
+}
+
 @Composable
 private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
     val d = g.design
@@ -1169,6 +1197,7 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
                 SwitchLine("上がっている間も出す", "最大値を更新している間も出し続け (数字も今の最大値に変わります)、更新が止まってから下の時間で消します", d.peakPopLive) { v ->
                     update { it.copy(peakPopLive = v) }
                 }
+                PeakPopMinField(d.peakPopMin) { v -> update { it.copy(peakPopMin = v) } }
                 val popDefault = d.peakTextColor?.let { Color(it) } ?: d.peakColor?.let { Color(it) } ?: GaugeColors.Peak
                 ColorLine("大きく出す文字の色 (既定 = 最大値の文字の色)", d.peakPopColor, popDefault) { c -> update { it.copy(peakPopColor = c) } }
                 ColorLine("大きく出すときの背景の色 (既定 = 黒)", d.peakPopBgColor, Color.Black) { c -> update { it.copy(peakPopBgColor = c) } }
