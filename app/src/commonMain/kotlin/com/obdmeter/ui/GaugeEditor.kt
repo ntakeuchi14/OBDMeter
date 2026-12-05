@@ -1187,6 +1187,8 @@ private fun PeakSection(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -
             SliderLine("最大値の文字の大きさ", d.peakTextSize * 100, 30f..400f, "%.0f%%") { v -> update { it.copy(peakTextSize = snap(v, 5f) / 100f) } }
             SliderLine("最大値の文字の横位置 (右が +)", d.peakTextX * 100, -100f..100f, "%.0f") { v -> update { it.copy(peakTextX = snap(v, 1f) / 100f) } }
             SliderLine("最大値の文字の縦位置 (下が +)", d.peakTextY * 100, -100f..100f, "%.0f") { v -> update { it.copy(peakTextY = snap(v, 1f) / 100f) } }
+        }
+        if (d.showPeak) {
             Text("最大値を更新したら大きく出す", fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                 for ((key, label) in listOf("OFF" to "出さない", "CARD" to "メーターいっぱい", "SCREEN" to "画面いっぱい")) {
@@ -1709,6 +1711,12 @@ private fun LampSettings(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) 
         )
         SliderLine("タップで出す件数", d.misfireLogCount.toFloat(), 1f..com.obdmeter.data.MisfireLog.MAX_SHOWN.toFloat(), "%.0f 件") { v ->
             update { it.copy(misfireLogCount = kotlin.math.round(v).toInt().coerceIn(1, com.obdmeter.data.MisfireLog.MAX_SHOWN)) }
+        }
+        SwitchLine("検知したら画面の下にトーストで出す", "その時に検知した気筒・時刻だけを出します。このページを表示していないときも出します", d.misfireToast) { v ->
+            update { it.copy(misfireToast = v) }
+        }
+        if (d.misfireToast) {
+            SliderLine("トーストを出す時間", d.misfireToastSec, 1f..30f, "%.0f 秒") { v -> update { it.copy(misfireToastSec = snap(v, 1f)) } }
         }
     }
     Head("点灯条件")

@@ -311,6 +311,8 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
         }
         // 最大値を更新したあと、画面いっぱいに大きく (編集中は出さない)
         if (!editing) com.obdmeter.ui.gauges.PeakPopOverlay(Modifier.matchParentSize())
+        // 失火を検知したら画面の下にトースト (その時に検知した分だけ)
+        MisfireToast(shown, Modifier.align(Alignment.BottomCenter))
         // 編集中: オブジェクト一覧と微調整パッド (メーターの上に重ねる。バーに重ならないよう上下に余白)
         if (editing && !selecting && current != null) {
             val focusGauge = current.gauges.firstOrNull { it.id == focusId }
@@ -1359,6 +1361,42 @@ private fun BlockTouches(modifier: Modifier) {
 
 
 /** 失火履歴: 今の接続で失火カウンタが増えた気筒と時刻 (新しい順に設定した件数。無ければ "--") */
+@Composable
+private fun MisfireToast(pages: List<com.obdmeter.data.Dashboard>, modifier: Modifier) {
+    val pagesNow by androidx.compose.runtime.rememberUpdatedState(pages)
+    var shown by remember { mutableStateOf<Pair<GaugeConfig, com.obdmeter.data.MisfireLog.Detection>?>(null) }
+    var seq by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        com.obdmeter.data.MisfireLog.detected.collect { det ->
+            // そのカウンタを見ている失火履歴のランプで、トーストを出す設定のもの
+            val g = pagesNow.asSequence().flatMap { it.gauges.asSequence() }.firstOrNull {
+                com.obdmeter.core.DeviceItems.isMisfireLog(it.pidKey) && it.design.misfireToast &&
+                    com.obdmeter.data.MisfireLog.sourceOf(it.pidKey) == det.source
+            } ?: return@collect
+            if (det.events.isEmpty()) return@collect
+            shown = g to det
+            seq++
+        }
+    }
+    val cur = shown ?: return
+    LaunchedEffect(seq) {
+        delay((cur.first.design.misfireToastSec.coerceIn(1f, 60f) * 1000).toLong())
+        shown = null
+    }
+    val g = cur.first
+    val title = g.design.label?.takeIf { it.isNotBlank() } ?: com.obdmeter.core.Pids.get(g.pidKey)?.shortName ?: "失火履歴"
+    Column(
+        modifier.padding(bottom = 24.dp).background(Color(0xE6202024), RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFFFF5A3C), RoundedCornerShape(12.dp)).padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("$title: 失火を検知", fontSize = 14.sp, color = Color(0xFFFF8A70), fontWeight = FontWeight.Bold)
+        cur.second.events.forEach { e ->
+            Text(com.obdmeter.data.MisfireLog.format(e), fontSize = 20.sp, color = Color.White, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 @Composable
 private fun MisfireLogDialog(g: GaugeConfig, onClose: () -> Unit) {
     val all by com.obdmeter.data.MisfireLog.events.collectAsStateWithLifecycle()

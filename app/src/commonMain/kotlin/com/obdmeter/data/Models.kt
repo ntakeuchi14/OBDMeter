@@ -563,6 +563,10 @@ data class GaugeDesign(
     val tableMaxRows: Int = 5,
     /** 失火履歴: タップで出す件数 (新しい順) */
     val misfireLogCount: Int = 5,
+    /** 失火履歴: 検知したら画面の下にトーストで出す (その時に検知した分だけ) */
+    val misfireToast: Boolean = true,
+    /** トーストを出す時間 (秒) */
+    val misfireToastSec: Float = 5f,
     /** 値の部分の背景色・背景画像 (null = なし) */
     val tableValueBg: Long? = null,
     val tableValueImage: String? = null,

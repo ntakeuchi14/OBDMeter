@@ -435,7 +435,7 @@ fun GaugeCard(
         PeakStore.times[keepKey]?.let { peakAt[0] = it }
     }
     // 最大値を大きく出す: 上がり始めたときの最大値 (上がり続けている間は同じ)
-    val popWanted = look.showPeak && look.peakPop != "OFF" && (look.showPeakValue || style == GaugeStyle.DIGITAL)
+    val popWanted = look.showPeak && look.peakPop != "OFF"
     val riseBase = remember { doubleArrayOf(Double.NaN) }
     if (look.showPeak && peakAllowed && value != null && !unsupported && (peakHolder[0].isNaN() || value > peakHolder[0])) {
         // 上がり始め: その前の最大値から数える (最大値が無い (接続直後・リセット直後) ときは最初の値から)

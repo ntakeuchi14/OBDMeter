@@ -48,9 +48,14 @@ object MisfireLog {
 
         fun reset() { base.clear(); list.clear(); total = 0 }
 
+        /** 最後の [observe] で記録した変化 */
+        var lastNew: List<Event> = emptyList()
+            private set
+
         /** 読んだ値 (項目キー → 値) を見て、増えた気筒を記録する。記録したら true */
         fun observe(values: Map<String, Double>, time: Long): Boolean {
             var changed = false
+            val added = ArrayList<Event>()
             source.keys.forEachIndexed { i, key ->
                 val v = values[key] ?: return@forEachIndexed
                 if (v.isNaN()) return@forEachIndexed
@@ -61,11 +66,13 @@ object MisfireLog {
                 if (prev != null && v > prev) {
                     val d = kotlin.math.ceil(v - prev - 1e-9).toInt().coerceAtLeast(1)
                     list.add(0, Event(cyl, time, d))
+                    added.add(Event(cyl, time, d))
                     total++
                     changed = true
                 }
             }
             while (list.size > MAX_EVENTS) list.removeAt(list.lastIndex)
+            lastNew = added
             return changed
         }
     }
@@ -80,6 +87,13 @@ object MisfireLog {
 
     private val trackers = Source.entries.associateWith { Tracker(it) }
 
+    /** 検知したとき: どのカウンタで、その時に増えた分だけ */
+    data class Detection(val source: Source, val events: List<Event>)
+
+    private val _detected = kotlinx.coroutines.flow.MutableSharedFlow<Detection>(extraBufferCapacity = 8)
+    /** 検知した (画面下のトースト用) */
+    val detected: kotlinx.coroutines.flow.SharedFlow<Detection> = _detected
+
     /** 接続し直したとき: 履歴も基準も捨てる */
     fun resetAll() {
         trackers.values.forEach { it.reset() }
@@ -92,6 +106,7 @@ object MisfireLog {
         if (t.observe(values, time)) {
             _events.value = _events.value + (source to t.events.toList())
             _counts.value = _counts.value + (source to t.total)
+            _detected.tryEmit(Detection(source, t.lastNew))
         }
     }
 
