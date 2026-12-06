@@ -49,7 +49,7 @@ kotlin {
             // FTDI / CP210x / CH34x などの USB シリアル変換を Android から扱うライブラリ
             implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
             // 地図オブジェクト (Google マップ)
-            implementation("com.google.android.gms:play-services-maps:18.2.0")
+            implementation("com.google.android.gms:play-services-maps:19.0.0")
         }
     }
 }

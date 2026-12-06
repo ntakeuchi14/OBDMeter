@@ -121,6 +121,9 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
         m.setMapStyle(if (styles.isEmpty()) null else MapStyleOptions("[" + styles.joinToString(",") { it.trim().removePrefix("[").removeSuffix("]") } + "]"))
         m.isTrafficEnabled = options.traffic
         m.isBuildingsEnabled = options.buildings
+        // 地図の配色は「暗い配色」の設定だけで決める。指定しないと、端末 (車載器) が夜になったとき
+        // Google の地図が勝手に夜の配色 (濃い青) になる
+        m.mapColorScheme = com.google.android.gms.maps.model.MapColorScheme.LIGHT
     }
     // 現在地の青い点 (地図を動かしたときに現在地がわかるように)
     LaunchedEffect(map, granted) {
