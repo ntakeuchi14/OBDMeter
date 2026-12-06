@@ -71,7 +71,7 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
 
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     // 地図の View は毎回作るが、メーターごとに最後の場所・ズーム・傾き・向きから始める (ページを戻しても同じ見え方)
-    val mapView = remember(key) { newMapView(context, key?.let { LastCamera.of(it) }) }
+    val mapView = remember(key) { newMapView(context, key?.let { LastCamera.of(it) }, colorScheme(options)) }
     var map by remember { mutableStateOf<GoogleMap?>(null) }
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, e ->
@@ -118,6 +118,8 @@ actual fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
             DARK_STYLE.takeIf { dark && (options.type == "NORMAL" || plain) },
             NO_LABELS_STYLE.takeIf { plain },
         )
+        // 配色は毎回はっきり指定する (指定しないと、地図が端末のナイトモードに合わせて勝手に暗くなる)
+        m.setMapColorScheme(colorScheme(options))
         m.setMapStyle(if (styles.isEmpty()) null else MapStyleOptions("[" + styles.joinToString(",") { it.trim().removePrefix("[").removeSuffix("]") } + "]"))
         m.isTrafficEnabled = options.traffic
         m.isBuildingsEnabled = options.buildings
@@ -181,11 +183,20 @@ private fun hasLocationPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
 /** 地図の View (タッチは受け取らない: 地図の上・下のメーターのタップ、2 本指の操作はダッシュボード側で扱う) */
-private fun newMapView(context: Context, camera: CameraPosition?): MapView =
+private fun newMapView(context: Context, camera: CameraPosition?, scheme: Int): MapView =
     object : MapView(context, GoogleMapOptions().compassEnabled(false).mapToolbarEnabled(false).zoomControlsEnabled(false)
+        .mapColorScheme(scheme)
         .also { o -> camera?.let { o.camera(it) } }) {
         override fun dispatchTouchEvent(ev: android.view.MotionEvent?): Boolean = false
     }.apply { onCreate(null) }
+
+/**
+ * 地図の配色 (端末のナイトモードには合わせず、アプリの「暗い配色」の設定どおり)。
+ * 地図 (地名あり・なし) は明るい配色に暗いスタイルを重ねて暗くする (見た目を今までと同じに)、地形は暗い配色そのもの
+ */
+private fun colorScheme(o: MapOptions): Int =
+    if (o.dark && o.type == "TERRAIN") com.google.android.gms.maps.model.MapColorScheme.DARK
+    else com.google.android.gms.maps.model.MapColorScheme.LIGHT
 
 /** メーターごとの最後の見え方 (場所・ズーム・傾き・向き) */
 private object LastCamera {
