@@ -199,9 +199,22 @@ internal object BmwItems {
         frmLamp("BMW_FRM_DRL", "デイライト (左)", "デイライト", 29),
     )
 
+    /**
+     * ATF 温度 (ミッション油温)。ZF 6HP の EGS (GS19, アドレス 18) の STATUS_GETRIEBETEMPERATUR:
+     * KWP2000 21 01 (ReadDataByLocalIdentifier) の応答の最初のデータ (サービス ID から 2 番目) − 40 °C
+     */
+    private fun atfTemp() = PidDef(
+        key = "BMW_ATF_TEMP", name = "ATF 温度 (BMW EGS 6HP)", shortName = "ATF温度", unit = "°C",
+        min = 20.0, max = 140.0, decimals = 0, warnAbove = 120.0,
+        kind = PidDef.Kind.REQUEST,
+        request = PidRequest(0x21, intArrayOf(0x01), header = "6F1", canExtAddress = "18"),
+        minBytes = 1,
+        decode = { d -> d[0] - 40.0 },
+    )
+
     /** BMW 固有の項目すべて (手で調整した項目 → 測定値一覧 → 状態読み出し → 計算項目) */
     val ALL: List<PidDef> by lazy {
-        listOf(oilLevelNow(), exhaustFlap()) + (1..6).map { misfireLife(it) } + frmItems() + listOf(
+        listOf(oilLevelNow(), exhaustFlap(), atfTemp()) + (1..6).map { misfireLife(it) } + frmItems() + listOf(
             bmw("OIL_LEVEL_LONG", "オイルレベル 長期平均 (BMW)", "オイル量平均", "mm", 0.0, 75.0, 0x4400, 1, decimals = 1) { it[0] * OIL_LEVEL_STEP },
             bmw("BMW_COOLANT", "水温 (BMW)", "水温", "°C", 40.0, 130.0, 0x581F, 1, warnAbove = 112.0) { it[0] * 0.75 - 48 },
             bmw("BMW_BATTERY", "バッテリー電圧 (BMW)", "電圧", "V", 10.0, 16.0, 0x460A, 2, decimals = 1, warnBelow = 12.0) { u16(it) * 0.015 },
