@@ -89,6 +89,11 @@ data class AppSettings(
     val glowLinkKey: String = "",
     /** 端末の値がこれのときライト ON */
     val glowLinkValue: String = "",
+    /** 時刻で切り替えるとき: ライト ON にする時刻・OFF にする時刻 ("HH:MM") */
+    val glowLinkOnTime: String = "17:00",
+    val glowLinkOffTime: String = "06:00",
+    /** 車のライト (FRM) を読む間隔 (秒)。FRM に頻繁に問い合わせると、ウィンカーなどの球切れ検知が誤って故障を記録することがある */
+    val glowLinkCarIntervalSec: Int = 30,
     /** 項目ごとの取得周期 (項目キー → ミリ秒)。無い項目は毎回 (遅い項目は 8 回に 1 回) */
     val pollIntervalsMs: Map<String, Int> = emptyMap(),
     /** 最後に表示していたダッシュボードのページ (次の起動時にこのページから始める) */
@@ -146,6 +151,14 @@ enum class GlowLink(val label: String) {
     SYSTEM_VALUE("端末の値 (調べて選ぶ)"),
     /** 車の FRM (フットウェルモジュール) からライト (イルミネーション = KL58G) の状態を読む */
     CAR_LIGHT("車のライト (FRM)"),
+    /** 決めた時刻で切り替える ([AppSettings.glowLinkOnTime] 〜 [AppSettings.glowLinkOffTime] がライト ON) */
+    TIME("時刻"),
+    /** 時刻 + 車のライト: 決めた時刻の間か、車のライトが点いていればライト ON (昼間のトンネルなど) */
+    TIME_CAR_LIGHT("時刻 + 車のライト (FRM)"),
+    ;
+
+    /** 車の FRM に問い合わせる */
+    val usesCar: Boolean get() = this == CAR_LIGHT || this == TIME_CAR_LIGHT
 }
 
 /** ボタンを押したときの動作 */

@@ -200,8 +200,10 @@ class AppCore(val platform: AppPlatform) {
                 }
             }
             scope.launch {
-                kotlinx.coroutines.flow.combine(light, settings, values) { l, s, v ->
-                    com.obdmeter.data.GlowLinkRule.lightOn(l, s, v[com.obdmeter.core.BmwItems.FRM_LIGHT_KEY])
+                // 時刻で切り替えるので、時計も見る (15 秒ごと)
+                val clock = kotlinx.coroutines.flow.flow { while (true) { emit(com.obdmeter.util.nowMs()); kotlinx.coroutines.delay(15_000) } }
+                kotlinx.coroutines.flow.combine(light, settings, values, clock) { l, s, v, now ->
+                    com.obdmeter.data.GlowLinkRule.lightOn(l, s, v[com.obdmeter.core.BmwItems.FRM_LIGHT_KEY], now)
                 }
                     .distinctUntilChanged()
                     .collect { on ->
@@ -297,7 +299,7 @@ class AppCore(val platform: AppPlatform) {
                 ReadPlan.activeItems(ReadPlan.shownPages(pages, visible, app, float), cat) to cat
             }.combine(settings) { (r, cat), st ->
                 // ライト連動で車のライトを使うときは、FRM のランプの状態も読む
-                val extra = if (st.glowLink == com.obdmeter.data.GlowLink.CAR_LIGHT) listOfNotNull(cat.get(com.obdmeter.core.BmwItems.FRM_LIGHT_KEY)) else emptyList()
+                val extra = if (st.glowLink.usesCar) listOfNotNull(cat.get(com.obdmeter.core.BmwItems.FRM_LIGHT_KEY)) else emptyList()
                 (r.first + extra).distinctBy { it.key } to r.second
             }.collect { (pids, fallbacks) ->
                 // 端末のセンサーの項目は車に問い合わせない
@@ -342,7 +344,13 @@ class AppCore(val platform: AppPlatform) {
         }
         // 項目ごとの取得周期
         scope.launch {
-            settings.collect { s -> session.pollIntervals = s.pollIntervalsMs.mapValues { it.value.toLong() } }
+            settings.collect { s ->
+                val iv = s.pollIntervalsMs.mapValues { it.value.toLong() }
+                // 車のライト (FRM) は決めた間隔でだけ読む (頻繁に問い合わせると FRM が球切れを誤検知することがある)
+                session.pollIntervals = if (s.glowLink.usesCar && com.obdmeter.core.BmwItems.FRM_LIGHT_KEY !in iv)
+                    iv + (com.obdmeter.core.BmwItems.FRM_LIGHT_KEY to s.glowLinkCarIntervalSec.coerceIn(1, 3600) * 1000L)
+                else iv
+            }
         }
         // 端末のセンサーは、表示中か記録中の項目のぶんだけ動かす
         scope.launch {

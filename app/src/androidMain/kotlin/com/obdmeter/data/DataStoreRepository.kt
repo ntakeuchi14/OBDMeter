@@ -62,6 +62,9 @@ class DataStoreRepository(private val context: Context) : Repository {
         val GLOW_LINK_INVERT = booleanPreferencesKey("glow_link_invert")
         val GLOW_LINK_KEY = stringPreferencesKey("glow_link_key")
         val GLOW_LINK_VALUE = stringPreferencesKey("glow_link_value")
+        val GLOW_LINK_ON_TIME = stringPreferencesKey("glow_link_on_time")
+        val GLOW_LINK_OFF_TIME = stringPreferencesKey("glow_link_off_time")
+        val GLOW_LINK_CAR_INTERVAL = intPreferencesKey("glow_link_car_interval")
         val DASHBOARDS = stringPreferencesKey("dashboards_json")
         val CUSTOM_PIDS = stringPreferencesKey("custom_pids_json")
         val FONTS = stringPreferencesKey("fonts_json")
@@ -140,6 +143,9 @@ class DataStoreRepository(private val context: Context) : Repository {
             p[Keys.GLOW_LINK_INVERT] = s.glowLinkInvert
             p[Keys.GLOW_LINK_KEY] = s.glowLinkKey
             p[Keys.GLOW_LINK_VALUE] = s.glowLinkValue
+            p[Keys.GLOW_LINK_ON_TIME] = s.glowLinkOnTime
+            p[Keys.GLOW_LINK_OFF_TIME] = s.glowLinkOffTime
+            p[Keys.GLOW_LINK_CAR_INTERVAL] = s.glowLinkCarIntervalSec
             p[Keys.POLL_INTERVALS] = json.encodeToString(s.pollIntervalsMs)
         }
     }
@@ -192,6 +198,9 @@ class DataStoreRepository(private val context: Context) : Repository {
             glowLinkInvert = this[Keys.GLOW_LINK_INVERT] ?: d.glowLinkInvert,
             glowLinkKey = this[Keys.GLOW_LINK_KEY] ?: d.glowLinkKey,
             glowLinkValue = this[Keys.GLOW_LINK_VALUE] ?: d.glowLinkValue,
+            glowLinkOnTime = this[Keys.GLOW_LINK_ON_TIME] ?: d.glowLinkOnTime,
+            glowLinkOffTime = this[Keys.GLOW_LINK_OFF_TIME] ?: d.glowLinkOffTime,
+            glowLinkCarIntervalSec = this[Keys.GLOW_LINK_CAR_INTERVAL] ?: d.glowLinkCarIntervalSec,
             pollIntervalsMs = this[Keys.POLL_INTERVALS]
                 ?.let { runCatching { json.decodeFromString<Map<String, Int>>(it) }.getOrNull() }
                 ?: d.pollIntervalsMs,

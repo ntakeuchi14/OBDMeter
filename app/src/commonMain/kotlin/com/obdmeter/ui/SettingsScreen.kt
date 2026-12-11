@@ -718,16 +718,36 @@ private fun GlowLinkSection(vm: MainViewModel) {
             fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
         )
     }
-    if (settings.glowLink == com.obdmeter.data.GlowLink.CAR_LIGHT) {
+    if (settings.glowLink == com.obdmeter.data.GlowLink.TIME || settings.glowLink == com.obdmeter.data.GlowLink.TIME_CAR_LIGHT) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            GlowTimeField("ライト ON の時刻", settings.glowLinkOnTime, Modifier.weight(1f)) { t -> vm.updateSettings { it.copy(glowLinkOnTime = t) } }
+            Spacer(Modifier.width(8.dp))
+            GlowTimeField("ライト OFF の時刻", settings.glowLinkOffTime, Modifier.weight(1f)) { t -> vm.updateSettings { it.copy(glowLinkOffTime = t) } }
+        }
+        val inTime = com.obdmeter.data.GlowLinkRule.inNightTime(settings, com.obdmeter.util.nowMs())
+        Text(
+            "ON の時刻から OFF の時刻までをライト ON とみなします (日をまたいでも可、日本時間)。今: ${if (inTime) "ライト ON の時間" else "ライト OFF の時間"}" +
+                if (settings.glowLink == com.obdmeter.data.GlowLink.TIME_CAR_LIGHT) "。それ以外の時間でも、車のライトが点いていればライト ON にします (トンネルなど)" else "",
+            color = GaugeColors.SubText, fontSize = 12.sp,
+        )
+    }
+    if (settings.glowLink.usesCar) {
         val values by vm.core.values.collectAsStateWithLifecycle()
         val v = values[com.obdmeter.core.BmwItems.FRM_LIGHT_KEY]
         Text(
             "車のライト (FRM の KL58G): " + when { v == null -> "まだ読めていません (車と接続中に読みます)"; v >= 0.5 -> "ON"; else -> "OFF" },
             fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
         )
+        Text("車のライトを読む間隔: ${settings.glowLinkCarIntervalSec} 秒", modifier = Modifier.padding(top = 6.dp))
+        Slider(
+            value = settings.glowLinkCarIntervalSec.toFloat(),
+            onValueChange = { v -> vm.updateSettings { it.copy(glowLinkCarIntervalSec = (v / 5f).roundToInt().coerceAtLeast(1) * 5) } },
+            valueRange = 5f..300f,
+        )
         Text(
-            "FRM にランプの状態を問い合わせて読みます (読むだけで書き込みはしません。数回に 1 回のゆっくりした間隔で読みます)。",
-            color = GaugeColors.SubText, fontSize = 12.sp,
+            "FRM にランプの状態を問い合わせて読みます (読むだけで書き込みはしません)。" +
+                "ただし頻繁に問い合わせると、FRM の球切れ検知が誤って「ウィンカー故障」などを記録・警告することがあります。間隔は長めにしてください (既定 30 秒)。",
+            color = GaugeColors.Warn, fontSize = 12.sp,
         )
     }
     GlowLinkProbe(vm)
@@ -739,6 +759,25 @@ private fun GlowLinkSection(vm: MainViewModel) {
     }
 }
 
+
+/** 時刻 "HH:MM" の入力 (正しい形になったときだけ保存) */
+@Composable
+private fun GlowTimeField(label: String, value: String, modifier: Modifier, onChange: (String) -> Unit) {
+    var text by remember { mutableStateOf(value) }
+    val ok = com.obdmeter.data.GlowLinkRule.parseTime(text) != null
+    OutlinedTextField(
+        value = text,
+        onValueChange = { t ->
+            text = t
+            com.obdmeter.data.GlowLinkRule.parseTime(t)?.let { m -> onChange("%02d:%02d".format(m / 60, m % 60)) }
+        },
+        label = { Text(label) },
+        isError = !ok,
+        supportingText = { Text(if (ok) "例: 17:30" else "HH:MM の形で入れてください", fontSize = 11.sp) },
+        singleLine = true,
+        modifier = modifier,
+    )
+}
 
 /**
  * ライト連動の調査: 30 秒の間、端末の設定値・システムの値を 1 秒ごとに読み、変わったものを並べる。
