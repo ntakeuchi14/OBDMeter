@@ -1698,8 +1698,8 @@ internal val com.obdmeter.core.PidDef.unitText: String
 /**
  * 背景からのくぼみ。メーターがダッシュボードの丸い穴に沈んでいるように見せる ([depth] = 強さ 0〜1、光は左上から)。
  * 実物の追加メーターの見え方に合わせて、外から順に
- *  1. 穴の縁 (外周): 一周うっすら光り、左下ほど明るい
- *  2. 縁の斜面 (ベゼル): 外から内へ下っていく、ほぼ真っ黒の輪。内側寄りの左下だけ青みがかって光る
+ *  1. 穴の縁 (外周): 左下〜下だけ細く光る
+ *  2. 縁の斜面 (ベゼル): 外から内へ下っていく黒い輪。下側の斜面は上を向くので光り (左下が一番明るい)、上側の斜面は下を向くので暗い
  *  3. 文字盤との境目: 細い暗い線
  *  4. 文字盤: 上の斜面が落とす影で、上側が暗い (奥にあるので、上の壁が厚く見える)
  */
@@ -1738,32 +1738,33 @@ internal fun DrawScope.drawRecess(center: Offset, r: Float, depth: Float) {
         }
     }
 
-    // 2. 縁の斜面: ほぼ真っ黒の輪 (くっきり。外を明るくすると出っ張って見えるので、明るさは付けない)
-    drawCircle(Color(0xFF030304).copy(alpha = (0.92f * k).coerceIn(0f, 1f)), r - bezel / 2, center, style = Stroke(bezel))
-    // 斜面の内側寄り・左下だけ、青みがかった光 (上を向いた斜面に光が当たる)
-    val sheen = Color(0xFF8CA6C7)
+    // 2. 縁の斜面: 黒い輪 (外ほど背景に近く、内ほど暗い) に、向きで明るさを変えた帯 (なめらかに回る色) を重ねる
+    val sheen = Color(0xFF99ADC7)
     val rings = 16
     for (j in 0 until rings) {
         val t = (j + 0.5f) / rings // 0 = 外 〜 1 = 内
-        val profile = kotlin.math.exp(-((t - 0.7f) * (t - 0.7f)) / 0.04f)
-        if (profile < 0.03f) continue
         val rr = r - bezel * t
         val w = bezel / rings + 0.6f
+        drawCircle(Color.Black.copy(alpha = ((0.55f + 0.35f * t) * k).coerceIn(0f, 1f)), rr, center, style = Stroke(w))
+        // 斜面の光り方: 内側寄りが一番光る (丸みのある斜面)
+        val profile = kotlin.math.exp(-((t - 0.55f) * (t - 0.55f)) / 0.12f)
         val stops = (0..36).map { i ->
-            val f = facing(i * 10.0).coerceAtLeast(0f)
-            (i / 36f) to sheen.copy(alpha = (0.75f * f.toDouble().pow(1.3).toFloat() * profile * k).coerceIn(0f, 1f))
+            val f = facing(i * 10.0)
+            val c = if (f > 0f) sheen.copy(alpha = (0.5f * f.toDouble().pow(1.5).toFloat() * profile * k).coerceIn(0f, 1f))
+            else Color.Black.copy(alpha = (0.45f * -f * k).coerceIn(0f, 1f))
+            (i / 36f) to c
         }.toTypedArray()
         drawCircle(Brush.sweepGradient(*stops, center = center), rr, center, style = Stroke(w))
     }
 
     // 3. 文字盤との境目の細い暗い線
-    drawCircle(Color.Black.copy(alpha = 0.8f * k), ri, center, style = Stroke(maxOf(1f, r * 0.008f)))
+    drawCircle(Color.Black.copy(alpha = 0.7f * k), ri, center, style = Stroke(maxOf(1f, r * 0.008f)))
 
-    // 1. 穴の縁 (外周): 一周うっすら光り、左下ほど明るい
-    val lw = maxOf(1f, r * 0.014f)
+    // 1. 穴の縁 (外周): 左下〜下だけ細く光る
+    val lw = maxOf(1f, r * 0.012f)
     val lip = (0..36).map { i ->
         val f = facing(i * 10.0)
-        (i / 36f) to Color(0xFFBFBFB8).copy(alpha = ((0.22f + 0.45f * ((f + 0.2f) / 1.2f).coerceIn(0f, 1f)) * k).coerceIn(0f, 1f))
+        (i / 36f) to Color.White.copy(alpha = (0.55f * ((f - 0.2f) / 0.8f).coerceIn(0f, 1f) * k))
     }.toTypedArray()
     drawCircle(Brush.sweepGradient(*lip, center = center), r - lw / 2, center, style = Stroke(lw))
 }
