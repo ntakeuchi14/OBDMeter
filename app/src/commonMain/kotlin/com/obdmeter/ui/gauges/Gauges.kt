@@ -144,6 +144,7 @@ data class GaugeLook(
     val pivotY: Float = 0f,
     val scaleRoundness: Float = 1f,
     val recessDepth: Float = 0f,
+    val recessCorner: Float = 0.08f,
     val glassStrength: Float = 0f,
     val glassAngle: Float = -40f,
     val glassSize: Float? = null,
@@ -555,6 +556,16 @@ fun GaugeCard(
             GaugeStyle.IMAGE -> PictureObject(look, image, Modifier.fillMaxSize(), placeholder = !interactive)
             GaugeStyle.MAP -> MapObject(look, Modifier.fillMaxSize(), id = peakKey, interactive = interactive)
             GaugeStyle.POLY -> PolyGauge(def, v, unsupported, look, image, Modifier.fillMaxSize(), fonts, peak, ret)
+        }
+        // 背景からのくぼみ (バー・デジタル・地図: 角の丸い四角の穴)
+        if (look.recessDepth > 0f && (style == GaugeStyle.BAR || style == GaugeStyle.DIGITAL || style == GaugeStyle.MAP)) {
+            val fx = remember { FxLayer("recessRect") }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val corner = min(size.width, size.height) * look.recessCorner
+                fx.draw(this, listOf(look.recessDepth, look.recessCorner)) {
+                    drawRecessRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size), corner, look.recessDepth)
+                }
+            }
         }
         // 最大値を更新したあと: メーターいっぱいに大きく
         if (popWanted && peak != null && look.peakPop == "CARD") {
@@ -1767,6 +1778,76 @@ internal fun DrawScope.drawRecess(center: Offset, r: Float, depth: Float) {
         (i / 36f) to Color.White.copy(alpha = (0.55f * ((f - 0.2f) / 0.8f).coerceIn(0f, 1f) * k))
     }.toTypedArray()
     drawCircle(Brush.sweepGradient(*lip, center = center), r - lw / 2, center, style = Stroke(lw))
+}
+
+/**
+ * 背景からのくぼみ (四角): [rect] の角の丸い四角の穴に、バー・デジタル・地図が沈んでいるように見せる。
+ * 丸い穴 ([drawRecess]) と同じ作り: 穴の縁の細い光 (左下)、縁の斜面 (黒い枠、左下が光り上が暗い)、境目の線、中の上側に落ちる影
+ */
+internal fun DrawScope.drawRecessRect(rect: androidx.compose.ui.geometry.Rect, corner: Float, depth: Float) {
+    val half = min(rect.width, rect.height) / 2
+    if (half <= 0f) return
+    val k = depth.coerceIn(0f, 1f)
+    val bezel = half * (0.07f + 0.08f * k)
+    fun outline(inset: Float, dx: Float = 0f, dy: Float = 0f) = Path().apply {
+        val r = androidx.compose.ui.geometry.Rect(rect.left + inset + dx, rect.top + inset + dy, rect.right - inset + dx, rect.bottom - inset + dy)
+        val c = max(0f, corner - inset)
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(r, androidx.compose.ui.geometry.CornerRadius(c, c)))
+    }
+    val center = rect.center
+    val lightDeg = 135.0
+    fun facing(deg: Double): Float = cos(com.obdmeter.util.toRadians(deg - lightDeg)).toFloat()
+
+    // 4. 中: 縁全体のうっすらした暗さと、上の斜面が落とす影
+    val inner = outline(bezel)
+    clipPath(inner) {
+        val e = half * 0.25f
+        val n = 8
+        for (i in 0 until n) {
+            val t = i / n.toFloat()
+            drawPath(outline(bezel + e * t), Color.Black.copy(alpha = 0.35f * k * (1f - t) * (1f - t) / n * 3f), style = Stroke(e / n + 0.6f))
+        }
+        val steps = 14
+        val maxShift = half * (0.05f + 0.12f * k)
+        for (i in 1..steps) {
+            val sh = maxShift * i / steps
+            val hole = Path().apply {
+                fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                addRect(rect.inflate(half))
+                addPath(outline(bezel, sh * 0.25f, sh))
+            }
+            drawPath(hole, Color.Black.copy(alpha = 0.055f * k))
+        }
+    }
+
+    // 2. 縁の斜面: 黒い枠に、向きで明るさを変えた帯を重ねる
+    val sheen = Color(0xFF99ADC7)
+    val rings = 16
+    for (j in 0 until rings) {
+        val t = (j + 0.5f) / rings
+        val w = bezel / rings + 0.6f
+        val p = outline(bezel * t)
+        drawPath(p, Color.Black.copy(alpha = ((0.55f + 0.35f * t) * k).coerceIn(0f, 1f)), style = Stroke(w))
+        val profile = kotlin.math.exp(-((t - 0.55f) * (t - 0.55f)) / 0.12f)
+        val stops = (0..36).map { i ->
+            val f = facing(i * 10.0)
+            val c = if (f > 0f) sheen.copy(alpha = (0.5f * f.toDouble().pow(1.5).toFloat() * profile * k).coerceIn(0f, 1f))
+            else Color.Black.copy(alpha = (0.45f * -f * k).coerceIn(0f, 1f))
+            (i / 36f) to c
+        }.toTypedArray()
+        drawPath(p, Brush.sweepGradient(*stops, center = center), style = Stroke(w))
+    }
+
+    // 3. 中との境目の細い暗い線
+    drawPath(inner, Color.Black.copy(alpha = 0.7f * k), style = Stroke(maxOf(1f, half * 0.008f)))
+
+    // 1. 穴の縁: 左下〜下だけ細く光る
+    val lw = maxOf(1f, half * 0.012f)
+    val lip = (0..36).map { i ->
+        val f = facing(i * 10.0)
+        (i / 36f) to Color.White.copy(alpha = (0.55f * ((f - 0.2f) / 0.8f).coerceIn(0f, 1f) * k))
+    }.toTypedArray()
+    drawPath(outline(lw / 2), Brush.sweepGradient(*lip, center = center), style = Stroke(lw))
 }
 
 /**

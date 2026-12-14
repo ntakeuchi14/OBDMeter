@@ -988,6 +988,7 @@ private fun LookTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Un
     FaceSection(d, update, analog = g.style == GaugeStyle.ANALOG)
     if (EditorTabs.usesRing(g.style)) RingSection(d, update)
     if (g.style == GaugeStyle.ANALOG) RecessGlassSection(d, update)
+    if (g.style == GaugeStyle.BAR || g.style == GaugeStyle.DIGITAL) RecessRectSection(d, update)
 
     Head("値の動き")
     SliderLine("なめらかさ", d.smoothing * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(smoothing = snap(v, 5f) / 100f) } }
@@ -1054,6 +1055,21 @@ private fun PanelSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) 
         update { it.copy(panelGloss = v) }
     }
     Hint("「埋め込み」は計器の液晶窓のように、上の縁から内側へ短い影を落とし、ふちを細く暗くして、表示部が文字盤の奥に沈んでいるように見せます。")
+}
+
+/** バー・デジタル・地図: 背景からのくぼみ (角の丸い四角の穴) */
+@Composable
+private fun RecessRectSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
+    Head("くぼみ")
+    SliderLine("背景からのくぼみ (0 = なし)", d.recessDepth * 100, 0f..100f, "%.0f%%") { v ->
+        update { it.copy(recessDepth = snap(v, 5f) / 100f) }
+    }
+    if (d.recessDepth > 0f) {
+        SliderLine("くぼみの角の丸み (短い辺に対して)", d.recessCorner * 100, 0f..50f, "%.0f%%") { v ->
+            update { it.copy(recessCorner = snap(v, 1f) / 100f) }
+        }
+    }
+    Hint("枠の縁に黒い斜面と影を付け、左下の縁を細く明るくして、背景の四角い穴に沈んでいるように見せます (アナログのくぼみと同じ光の向き)。")
 }
 
 /** アナログ: 背景からのくぼみとガラスの反射 */
@@ -2756,4 +2772,5 @@ private fun MapTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Uni
     ColorLine("矢印の色", d.mapArrowColor, Color(0xFF2F9BFF)) { c -> update { it.copy(mapArrowColor = c) } }
     SliderLine("矢印の大きさ", d.mapArrowSize * 100, 30f..300f, "%.0f%%") { v -> update { it.copy(mapArrowSize = snap(v, 5f) / 100f) } }
     CardSwitch(d, update, g.style)
+    RecessRectSection(d, update)
 }

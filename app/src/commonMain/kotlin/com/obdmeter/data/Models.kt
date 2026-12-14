@@ -334,6 +334,8 @@ data class GaugeDesign(
     val scaleRoundness: Float = 1f,
     /** アナログ: 背景からのくぼみの強さ (0 = なし〜1)。縁から内側に影を落とし、下の縁を明るくする */
     val recessDepth: Float = 0f,
+    /** バー・デジタル・地図のくぼみの角の丸み (短い辺に対する割合、0 = 角ばった四角) */
+    val recessCorner: Float = 0.08f,
     /** アナログ: ガラスの反射の強さ (0 = なし〜1) */
     val glassStrength: Float = 0f,
     /** アナログ: ガラスに映る光の来る向き (12 時 = 0°、時計回り) */

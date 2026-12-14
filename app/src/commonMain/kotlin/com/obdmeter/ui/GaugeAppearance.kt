@@ -105,6 +105,7 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         pivotY = pivotY.coerceIn(-0.5f, 0.5f),
         scaleRoundness = scaleRoundness.coerceIn(0.3f, 1.5f),
         recessDepth = recessDepth.coerceIn(0f, 1f),
+        recessCorner = recessCorner.coerceIn(0f, 0.5f),
         glassStrength = glassStrength.coerceIn(0f, 1f),
         glassAngle = glassAngle,
         glassSize = glassSize?.coerceIn(0.3f, 1f),
