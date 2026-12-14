@@ -568,9 +568,10 @@ fun GaugeCard(
         if (look.recessDepth > 0f && (style == GaugeStyle.BAR || style == GaugeStyle.DIGITAL || style == GaugeStyle.MAP)) {
             val fx = remember { FxLayer("recessRect") }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                val corner = min(size.width, size.height) * look.recessCorner
-                fx.draw(this, listOf(look.recessDepth, look.recessCorner)) {
-                    drawRecessRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size), corner, look.recessDepth)
+                // 穴の形は、中身 (パネル・地図) の形に合わせる
+                val (rect, corner) = recessRectOf(size, look, style)
+                fx.draw(this, listOf(look.recessDepth, rect, corner)) {
+                    drawRecessRect(rect, corner, look.recessDepth)
                 }
             }
         }
@@ -1819,11 +1820,28 @@ internal fun DrawScope.drawRecess(center: Offset, r: Float, depth: Float) {
  * 背景からのくぼみ (四角): [rect] の角の丸い四角の穴に、バー・デジタル・地図が沈んでいるように見せる。
  * 丸い穴 ([drawRecess]) と同じ作り: 穴の縁の細い光 (左下)、縁の斜面 (黒い枠、左下が光り上が暗い)、境目の線、中の上側に落ちる影
  */
+/** 四角いくぼみの縁の斜面の幅 ([half] = 短い辺の半分) */
+internal fun recessBezel(half: Float, depth: Float): Float = half * (0.07f + 0.08f * depth.coerceIn(0f, 1f))
+
+/**
+ * 四角いくぼみの穴の形: バー・デジタルで背景色 (パネル) があればその四角 (大きさ・角の丸みもパネルと同じ)、なければ枠いっぱい
+ */
+internal fun recessRectOf(size: Size, look: GaugeLook, style: GaugeStyle): Pair<androidx.compose.ui.geometry.Rect, Float> {
+    val m = min(size.width, size.height)
+    if (style != GaugeStyle.MAP && look.faceColor != null) {
+        val s = look.faceScale
+        val sz = Size(size.width * s, size.height * s)
+        val tl = Offset((size.width - sz.width) / 2, (size.height - sz.height) / 2)
+        return androidx.compose.ui.geometry.Rect(tl, sz) to m * 0.08f * s
+    }
+    return androidx.compose.ui.geometry.Rect(Offset.Zero, size) to m * look.recessCorner
+}
+
 internal fun DrawScope.drawRecessRect(rect: androidx.compose.ui.geometry.Rect, corner: Float, depth: Float) {
     val half = min(rect.width, rect.height) / 2
     if (half <= 0f) return
     val k = depth.coerceIn(0f, 1f)
-    val bezel = half * (0.07f + 0.08f * k)
+    val bezel = recessBezel(half, depth)
     fun outline(inset: Float, dx: Float = 0f, dy: Float = 0f) = Path().apply {
         val r = androidx.compose.ui.geometry.Rect(rect.left + inset + dx, rect.top + inset + dy, rect.right - inset + dx, rect.bottom - inset + dy)
         val c = max(0f, corner - inset)

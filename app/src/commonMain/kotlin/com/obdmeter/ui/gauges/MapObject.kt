@@ -18,6 +18,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
@@ -195,7 +196,18 @@ internal fun MapObject(look: GaugeLook, modifier: Modifier, id: String? = null, 
             } else Modifier
         )
     ) {
-        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), control, Modifier.fillMaxSize(), key = id)
+        // くぼみを付けるときは、地図を縁の斜面の内側だけに出す (斜面の下に地図が透けて、形がずれて見えないように)
+        val mapModifier = if (look.recessDepth > 0f && boxSize.width > 0) {
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val half = kotlin.math.min(boxSize.width, boxSize.height) / 2f
+            val bezel = recessBezel(half, look.recessDepth)
+            val corner = kotlin.math.max(0f, half * 2f * look.recessCorner - bezel)
+            with(density) {
+                Modifier.fillMaxSize().padding(bezel.toDp())
+                    .then(if (corner > 0.5f) Modifier.clip(RoundedCornerShape(corner.toDp())) else Modifier)
+            }
+        } else Modifier.fillMaxSize()
+        NavMap(options, { speed -> autoCamera(look, speed).also { lastAuto = it }.let { override ?: it } }, listOf(override, look), control, mapModifier, key = id)
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
             // フェード: 端の色から透明へ (地図の端をページの背景になじませる)
