@@ -115,6 +115,13 @@ data class GaugeLook(
     val minorTickLength: Float = 1f,
     /** 数字と目盛りの距離の増減 (直径に対する比率) */
     val labelGap: Float = 0f,
+    val majorTickWidth: Float = 1f,
+    val minorTickWidth: Float = 1f,
+    val labelEvery: Int = 1,
+    val labelAnchor: String = "RADIAL",
+    val labelOffsetX: Float = 0f,
+    val labelOffsetY: Float = 0f,
+    val unitAtLastLabel: Boolean = false,
     val showLabels: Boolean = true,
     val tickRadius: Float = 1f,
     val tickColor: Color = GaugeColors.Tick,
@@ -890,6 +897,24 @@ fun AnalogGauge(
                 last = i
             }
         }
+        // 数字の真ん中の位置 (目盛りの内側、または目盛りの内側の端の右に左寄せ)
+        val labelStyle = TextStyle(color = look.labelColor, fontFamily = fonts.label, fontSize = labelSize)
+        fun labelText(i: Int, t: Double) = if (look.clock != null && t == 0.0) "12" else scale.label(t)
+        fun labelShown(i: Int) = look.showLabels && i != hideLabelAt && !labelHidden[i] && (i % look.labelEvery == 0 || i == majors.lastIndex)
+        fun labelCenter(t: Double, text: String): Pair<Offset, Float> {
+            val a = com.obdmeter.util.toRadians((start + sweep * wf(t)).toDouble())
+            val ox = d * look.labelOffsetX; val oy = d * look.labelOffsetY
+            return if (look.labelAnchor == "RIGHT") {
+                val inner = tickOuter - (if (look.showTicks) majorLen else d * 0.05f)
+                val w = tm.measure(text, labelStyle).size.width.toFloat()
+                val x0 = pc.x + inner * cos(a).toFloat() + d * 0.02f + d * look.labelGap
+                Offset(x0 + w / 2 + ox, pc.y + q * inner * sin(a).toFloat() + oy) to w
+            } else {
+                val labelR = tickOuter - (if (look.showTicks) majorLen else d * 0.05f) - d * 0.06f * look.labelSize - d * look.labelGap
+                val w = if (look.unitAtLastLabel) tm.measure(text, labelStyle).size.width.toFloat() else 0f
+                Offset(pc.x + labelR * cos(a).toFloat() + ox, pc.y + q * labelR * sin(a).toFloat() + oy) to w
+            }
+        }
         fun DrawScope.tick(a: Offset, b: Offset, w: Float) {
             if (look.scaleGlow > 0f) {
                 drawLine(look.tickColor.copy(alpha = 0.16f * look.scaleGlow), a, b, strokeWidth = w + d * 0.03f * look.scaleGlow, cap = StrokeCap.Round)
@@ -917,13 +942,11 @@ fun AnalogGauge(
             if (look.showTicks) tick(
                 Offset(pc.x + (tickOuter - majorLen) * cos(a).toFloat(), pc.y + q * (tickOuter - majorLen) * sin(a).toFloat()),
                 Offset(pc.x + tickOuter * cos(a).toFloat(), pc.y + q * tickOuter * sin(a).toFloat()),
-                d * 0.012f)
-            if (look.showLabels && i != hideLabelAt && !labelHidden[i]) {
+                d * 0.012f * look.majorTickWidth)
+            if (labelShown(i)) {
                 // 数字は主目盛りの内側 (主目盛りを描かないときも、標準の長さの位置を基準にする)
-                val labelR = tickOuter - (if (look.showTicks) majorLen else d * 0.05f) - d * 0.06f * look.labelSize - d * look.labelGap
-                drawCenteredGlowText(tm, if (look.clock != null && t == 0.0) "12" else scale.label(t),
-                    Offset(pc.x + labelR * cos(a).toFloat(), pc.y + q * labelR * sin(a).toFloat()),
-                    TextStyle(color = look.labelColor, fontFamily = fonts.label, fontSize = labelSize), look.scaleGlow, d * 0.07f * look.labelSize)
+                val text = labelText(i, t)
+                drawCenteredGlowText(tm, text, labelCenter(t, text).first, labelStyle, look.scaleGlow, d * 0.07f * look.labelSize)
             }
             // 小目盛り
             if (look.showTicks && look.minorDivisions > 0 && (i < majors.lastIndex)) {
@@ -940,7 +963,7 @@ fun AnalogGauge(
                     tick(
                         Offset(pc.x + (tickOuter - len) * cos(b).toFloat(), pc.y + q * (tickOuter - len) * sin(b).toFloat()),
                         Offset(pc.x + tickOuter * cos(b).toFloat(), pc.y + q * tickOuter * sin(b).toFloat()),
-                        if (k == mid) d * 0.009f else d * 0.006f)
+                        (if (k == mid) d * 0.009f else d * 0.006f) * look.minorTickWidth)
                 }
             }
         }
@@ -949,6 +972,7 @@ fun AnalogGauge(
             fx.scale.draw(this, listOf(
                 look.tickColor, look.labelColor, look.majorDivisions, look.minorDivisions, look.midTick, look.midTickLength, look.scaleOutline,
                 look.majorTickLength, look.minorTickLength, look.labelGap, warp,
+                look.majorTickWidth, look.minorTickWidth, look.labelEvery, look.labelAnchor, look.labelOffsetX, look.labelOffsetY,
                 look.labelSize, look.showTicks, look.showLabels, look.scaleGlow, start, sweep, def.min, def.max, pc, q, tickOuter,
                 fonts.label, d,
             ), drawScale)
@@ -1011,7 +1035,18 @@ fun AnalogGauge(
                 drawCenteredText(tm, valueText, Offset(valueX, valueY), style)
             }
         }
-        if (look.showUnit) {
+        if (look.showUnit && look.unitAtLastLabel && majors.isNotEmpty() && labelShown(majors.lastIndex)) {
+            // 単位を最大値の数字のすぐ右に (下端を数字の下端にそろえる)
+            val t = majors.last()
+            val text = labelText(majors.lastIndex, t)
+            val (c, w) = labelCenter(t, text)
+            val uStyle = TextStyle(color = look.unitColor, fontFamily = fonts.label, fontSize = (d * 0.055f * look.tableUnitSize).toSp())
+            val ul = tm.measure(def.unitText + scale.unitSuffix, uStyle)
+            val lh = tm.measure(text, labelStyle).size.height
+            drawCenteredGlowText(tm, def.unitText + scale.unitSuffix,
+                Offset(c.x + w / 2 + d * 0.01f + ul.size.width / 2f + d * look.unitOffsetX, c.y + (lh - ul.size.height) / 2f * 0.6f + d * look.unitOffsetY),
+                uStyle, look.scaleGlow, d * 0.055f * look.tableUnitSize)
+        } else if (look.showUnit) {
             drawCenteredGlowText(tm, def.unitText + scale.unitSuffix,
                 Offset(valueX + d * look.unitOffsetX, valueY + d * 0.1f * max(look.valueSize, 0.6f) + d * look.unitOffsetY),
                 TextStyle(color = look.unitColor, fontFamily = fonts.label, fontSize = (d * 0.055f * look.tableUnitSize).toSp()),

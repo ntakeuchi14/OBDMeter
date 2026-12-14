@@ -713,10 +713,33 @@ private fun ScaleTab(g: GaugeConfig, def: com.obdmeter.core.PidDef?, update: ((G
             update { it.copy(minorTickLength = snap(v, 5f) / 100f) }
         }
     }
+    if (g.style == GaugeStyle.ANALOG) {
+        SliderLine("主目盛りの太さ", d.majorTickWidth * 100, 10f..400f, "%.0f%%") { v -> update { it.copy(majorTickWidth = snap(v, 5f) / 100f) } }
+        if (d.minorDivisions > 0) {
+            SliderLine("小目盛りの太さ", d.minorTickWidth * 100, 10f..400f, "%.0f%%") { v -> update { it.copy(minorTickWidth = snap(v, 5f) / 100f) } }
+        }
+    }
     SliderLine("数字と目盛りの距離", d.labelGap * 1000, -50f..150f, "%+.0f") { v ->
         update { it.copy(labelGap = snap(v, 5f) / 1000f) }
     }
     Hint("数字と目盛りの距離は 0 が標準です。+ で数字が中心寄りに離れ、- で目盛りに近づきます。")
+    if (g.style == GaugeStyle.ANALOG) {
+        Text("数字の置き方", fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            for ((key, label) in listOf("RADIAL" to "目盛りの内側", "RIGHT" to "目盛りの右")) {
+                FilterChip(d.labelAnchor == key, { update { it.copy(labelAnchor = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+            }
+        }
+        Hint("「目盛りの右」は、主目盛りの内側の端のすぐ右に数字を左寄せで置きます (追加メーターによくある並べ方)。")
+        SliderLine("数字を出す間隔 (主目盛り何本おき)", d.labelEvery.toFloat(), 1f..6f, "%.0f 本") { v ->
+            update { it.copy(labelEvery = v.roundToInt().coerceIn(1, 6)) }
+        }
+        SliderLine("数字の横位置 (右が +)", d.labelOffsetX * 100, -30f..30f, "%.0f") { v -> update { it.copy(labelOffsetX = snap(v, 0.5f) / 100f) } }
+        SliderLine("数字の縦位置 (下が +)", d.labelOffsetY * 100, -30f..30f, "%.0f") { v -> update { it.copy(labelOffsetY = snap(v, 0.5f) / 100f) } }
+        SwitchLine("単位を最大値の数字の右に出す", "数値の下ではなく、目盛りの最大値の数字のすぐ右に小さく出します (例: 「150°C」)。単位の表示がオンのときに使います", d.unitAtLastLabel) { v ->
+            update { it.copy(unitAtLastLabel = v) }
+        }
+    }
     if (d.minorDivisions > 0) {
         SwitchLine(
             "中間の目盛りを長くする",

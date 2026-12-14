@@ -267,6 +267,18 @@ data class GaugeDesign(
     val minorTickLength: Float = 1f,
     /** アナログ: 数字と目盛りの距離の増減 (直径に対する比率、標準 = 0) */
     val labelGap: Float = 0f,
+    /** アナログ: 主目盛り・小目盛りの太さ (標準 = 1.0) */
+    val majorTickWidth: Float = 1f,
+    val minorTickWidth: Float = 1f,
+    /** アナログ: 数字を主目盛り何本おきに出すか (1 = すべて。最大値の数字は必ず出す) */
+    val labelEvery: Int = 1,
+    /** アナログ: 数字の置き方 "RADIAL" = 目盛りの内側 (中心寄り)、"RIGHT" = 目盛りの内側の端の右 (左寄せ) */
+    val labelAnchor: String = "RADIAL",
+    /** アナログ: 数字の位置のずれ (直径に対する比率) */
+    val labelOffsetX: Float = 0f,
+    val labelOffsetY: Float = 0f,
+    /** アナログ: 単位を最大値の数字のすぐ右に出す (数値の下ではなく) */
+    val unitAtLastLabel: Boolean = false,
     val showLabels: Boolean = true,
     /** 目盛りを描く位置 (外周 = 1.0)。背景画像の枠の内側に合わせる */
     val tickRadius: Float = 1f,
