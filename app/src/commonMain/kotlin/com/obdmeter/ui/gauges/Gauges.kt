@@ -1696,47 +1696,77 @@ internal val com.obdmeter.core.PidDef.unitText: String
 
 
 /**
- * 背景からのくぼみ。半径 [r] の円の縁から内側へ影を落とし (上が濃く、光は上から)、下の縁を細く明るくして、
- * メーターがダッシュボードの穴に沈んでいるように見せる。[depth] = 強さ (0〜1)
+ * 背景からのくぼみ。メーターがダッシュボードの丸い穴に沈んでいるように見せる ([depth] = 強さ 0〜1、光は左上から)。
+ * 実物の追加メーターの見え方に合わせて、外から順に
+ *  1. 穴の縁 (外周): 左下〜下だけ細く光る
+ *  2. 縁の斜面 (ベゼル): 外から内へ下っていく黒い輪。下側の斜面は上を向くので光り (左下が一番明るい)、上側の斜面は下を向くので暗い
+ *  3. 文字盤との境目: 細い暗い線
+ *  4. 文字盤: 上の斜面が落とす影で、上側が暗い (奥にあるので、上の壁が厚く見える)
  */
 internal fun DrawScope.drawRecess(center: Offset, r: Float, depth: Float) {
     if (r <= 0f) return
     val k = depth.coerceIn(0f, 1f)
-    val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, r)) }
-    clipPath(circle) {
-        // 縁全体を少し暗く (穴の奥の暗さ)
+    // 縁の斜面の幅と、文字盤の半径
+    val bezel = r * (0.07f + 0.08f * k)
+    val ri = r - bezel
+    // 光の来る向き (画面の角度。0° = 右、90° = 下、時計回り): 左下の斜面を照らす
+    val lightDeg = 135.0
+    fun facing(deg: Double): Float = cos(com.obdmeter.util.toRadians(deg - lightDeg)).toFloat()
+
+    // 4. 文字盤: 上の斜面が落とす影 (下へずらした円の外側を重ねて塗り、境目をぼかす) と、縁全体のうっすらした暗さ
+    val face = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, ri)) }
+    clipPath(face) {
         drawCircle(
             Brush.radialGradient(
-                0f to Color.Transparent, 0.6f to Color.Transparent, 0.9f to Color.Black.copy(alpha = 0.15f * k),
-                1f to Color.Black.copy(alpha = 0.45f * k),
-                center = center, radius = r,
+                0f to Color.Transparent, 0.75f to Color.Transparent, 0.95f to Color.Black.copy(alpha = 0.18f * k),
+                1f to Color.Black.copy(alpha = 0.35f * k),
+                center = center, radius = ri,
             ),
-            r, center,
+            ri, center,
         )
-        // 上の縁から落ちる影: 下へずらした円の外側を重ねて塗る (ずらし量を変えて重ね、境目をぼかす)
-        val steps = 16
-        val maxShift = r * 0.16f * (0.4f + k)
+        val steps = 14
+        val maxShift = ri * (0.05f + 0.12f * k)
         for (i in 1..steps) {
             val sh = maxShift * i / steps
             val hole = Path().apply {
                 fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                addRect(androidx.compose.ui.geometry.Rect(center, r * 2f))
-                addOval(androidx.compose.ui.geometry.Rect(Offset(center.x + sh * 0.25f, center.y + sh), r))
+                addRect(androidx.compose.ui.geometry.Rect(center, ri * 2f))
+                // 上 (と少し左) の壁の影
+                addOval(androidx.compose.ui.geometry.Rect(Offset(center.x + sh * 0.25f, center.y + sh), ri))
             }
-            drawPath(hole, Color.Black.copy(alpha = 0.05f * k))
+            drawPath(hole, Color.Black.copy(alpha = 0.055f * k))
         }
     }
-    // 下の縁に当たる光 (細い弧。真下が一番明るい)
-    val w = maxOf(1f, r * 0.018f)
-    val rr = r - w / 2
-    drawArc(
-        Brush.sweepGradient(
-            0f to Color.Transparent, 0.12f to Color.Transparent, 0.25f to Color.White.copy(alpha = 0.45f * k),
-            0.38f to Color.Transparent, 1f to Color.Transparent, center = center,
-        ),
-        20f, 140f, false, Offset(center.x - rr, center.y - rr), androidx.compose.ui.geometry.Size(rr * 2, rr * 2),
-        style = Stroke(w),
-    )
+
+    // 2. 縁の斜面: 黒い輪 (外ほど背景に近く、内ほど暗い) に、向きで明るさを変えた帯 (なめらかに回る色) を重ねる
+    val sheen = Color(0xFF99ADC7)
+    val rings = 16
+    for (j in 0 until rings) {
+        val t = (j + 0.5f) / rings // 0 = 外 〜 1 = 内
+        val rr = r - bezel * t
+        val w = bezel / rings + 0.6f
+        drawCircle(Color.Black.copy(alpha = ((0.55f + 0.35f * t) * k).coerceIn(0f, 1f)), rr, center, style = Stroke(w))
+        // 斜面の光り方: 内側寄りが一番光る (丸みのある斜面)
+        val profile = kotlin.math.exp(-((t - 0.55f) * (t - 0.55f)) / 0.12f)
+        val stops = (0..36).map { i ->
+            val f = facing(i * 10.0)
+            val c = if (f > 0f) sheen.copy(alpha = (0.5f * f.toDouble().pow(1.5).toFloat() * profile * k).coerceIn(0f, 1f))
+            else Color.Black.copy(alpha = (0.45f * -f * k).coerceIn(0f, 1f))
+            (i / 36f) to c
+        }.toTypedArray()
+        drawCircle(Brush.sweepGradient(*stops, center = center), rr, center, style = Stroke(w))
+    }
+
+    // 3. 文字盤との境目の細い暗い線
+    drawCircle(Color.Black.copy(alpha = 0.7f * k), ri, center, style = Stroke(maxOf(1f, r * 0.008f)))
+
+    // 1. 穴の縁 (外周): 左下〜下だけ細く光る
+    val lw = maxOf(1f, r * 0.012f)
+    val lip = (0..36).map { i ->
+        val f = facing(i * 10.0)
+        (i / 36f) to Color.White.copy(alpha = (0.55f * ((f - 0.2f) / 0.8f).coerceIn(0f, 1f) * k))
+    }.toTypedArray()
+    drawCircle(Brush.sweepGradient(*lip, center = center), r - lw / 2, center, style = Stroke(lw))
 }
 
 /**
