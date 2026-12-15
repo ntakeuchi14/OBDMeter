@@ -739,6 +739,8 @@ private fun DashboardCanvas(
                     else if (g != null && com.obdmeter.core.DeviceItems.isMisfireLog(g.pidKey)) misfirePopup = g
                     // 地図: ズーム・傾きのボタンを出す
                     else if (g?.style == GaugeStyle.MAP) com.obdmeter.ui.gauges.MapControls.show(g.id.toString())
+                    // アナログ: 今の値と最大値を大きく出す
+                    else if (g?.style == GaugeStyle.ANALOG && g.design.tapPop) com.obdmeter.ui.gauges.TapPop.request(g.id.toString())
                 },
                 onLongPress = { p -> hit(p)?.let { g -> peakResets[g.id] = (peakResets[g.id] ?: 0) + 1 } },
             )

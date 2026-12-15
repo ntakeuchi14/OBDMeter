@@ -276,6 +276,10 @@ data class GaugeLook(
     val peakPopColor: Color = GaugeColors.Peak,
     /** 背景 (濃さ込み) */
     val peakPopBg: Color = Color.Black.copy(alpha = 0.6f),
+    val tapPop: Boolean = false,
+    val tapPopColor: Color = GaugeColors.Text,
+    val tapPopBg: Color = Color.Black.copy(alpha = 0.6f),
+    val tapPopSec: Float = 3f,
     val peakPopLive: Boolean = false,
     val showValue: Boolean = true,
     val valueColor: Color = GaugeColors.Text,
@@ -477,6 +481,15 @@ fun GaugeCard(
     val ret = peakReturn.value
     // 最大値を更新して、更新が止まったら (値が下がって落ち着いたら) しばらく大きく出す
     // (接続直後・リセット直後の最初の値や、少しだけの更新では出さない)
+    // タップで今の値と最大値を大きく出す (最大値の更新で大きく出しているときはそちらを優先して、タップの方は消す)
+    val tapAt = if (peakKey != null && look.tapPop) TapPop.requests[peakKey] ?: 0L else 0L
+    var tapVisible by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(tapAt) {
+        if (tapAt == 0L) return@LaunchedEffect
+        tapVisible = true
+        kotlinx.coroutines.delay((look.tapPopSec * 1000).toLong())
+        tapVisible = false
+    }
     var popVisible by remember { mutableStateOf(false) }
     val popFonts = rememberGaugeFonts(look)
     // ページを切り替えたら (メーターが消えたら) 画面いっぱいの表示も消す
@@ -574,6 +587,16 @@ fun GaugeCard(
                     drawRecessRect(rect, corner, look.recessDepth)
                 }
             }
+        }
+        // タップしたとき: 今の値と最大値をメーターいっぱいに (最大値の更新の表示を優先)
+        if (look.tapPop) {
+            val peakShowing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
+            androidx.compose.runtime.LaunchedEffect(peakShowing) { if (peakShowing) tapVisible = false }
+            PeakPopText(
+                if (value != null && !unsupported) def.format(value) else "--", def.unitText, null, look.tapPopColor, fonts.value,
+                tapVisible && !peakShowing, Modifier.fillMaxSize(), look.tapPopBg,
+                sub = peak?.let { "MAX " + def.format(it) },
+            )
         }
         // 最大値を更新したあと: メーターいっぱいに大きく
         if (popWanted && peak != null && look.peakPop == "CARD") {

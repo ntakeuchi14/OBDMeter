@@ -223,6 +223,10 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         peakPopMin = peakPopMin,
         peakPopColor = peakPopColor.color(peakTextColor.color(peakColor.color(GaugeColors.Peak))),
         peakPopBg = peakPopBgColor.color(Color.Black).copy(alpha = peakPopBgAlpha.coerceIn(0f, 1f)),
+        tapPop = tapPop,
+        tapPopColor = tapPopColor.color(valueColor.color(if (style == GaugeStyle.DIGITAL && color != null) accent else GaugeColors.Text)),
+        tapPopBg = tapPopBgColor.color(Color.Black).copy(alpha = tapPopBgAlpha.coerceIn(0f, 1f)),
+        tapPopSec = tapPopSec.coerceIn(0.5f, 60f),
         showValue = showValue,
         // デジタル表示はメーター色を数値の色にする (以前からの動作)
         valueColor = valueColor.color(if (style == GaugeStyle.DIGITAL && color != null) accent else GaugeColors.Text),

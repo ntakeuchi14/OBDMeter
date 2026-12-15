@@ -400,6 +400,13 @@ data class GaugeDesign(
     /** 大きく出すときの背景の色 (null = 黒) と濃さ (0 = 透明) */
     val peakPopBgColor: Long? = null,
     val peakPopBgAlpha: Float = 0.6f,
+    /** アナログ: タップしたら今の値と最大値をメーターいっぱいに大きく出す */
+    val tapPop: Boolean = false,
+    /** タップで出すときの文字の色 (null = 数値の色)・背景の色 (null = 黒)・背景の濃さ・出す時間 (秒) */
+    val tapPopColor: Long? = null,
+    val tapPopBgColor: Long? = null,
+    val tapPopBgAlpha: Float = 0.6f,
+    val tapPopSec: Float = 3f,
     /** 大きく出す最大値の最低値 (最大値がこの値以上のときだけ出す。null = 指定なし) */
     val peakPopMin: Double? = null,
 
@@ -803,6 +810,7 @@ fun GaugeDesign.withColorsFrom(o: GaugeDesign): GaugeDesign = copy(
     redZoneColor = o.redZoneColor, needleColor = o.needleColor, knobColor = o.knobColor,
     peakNeedleColor = o.peakNeedleColor, peakColor = o.peakColor, peakTextColor = o.peakTextColor,
     peakPopColor = o.peakPopColor, peakPopBgColor = o.peakPopBgColor,
+    tapPopColor = o.tapPopColor, tapPopBgColor = o.tapPopBgColor,
     valueColor = o.valueColor, nameColor = o.nameColor, unitColor = o.unitColor, faceColor = o.faceColor,
     barOffColor = o.barOffColor, barZoneColors = o.barZoneColors, barMidColor = o.barMidColor,
     trackColor = o.trackColor, arcTipColor = o.arcTipColor,

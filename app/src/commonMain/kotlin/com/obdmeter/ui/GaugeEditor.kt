@@ -1011,6 +1011,7 @@ private fun LookTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Un
     FaceSection(d, update, analog = g.style == GaugeStyle.ANALOG)
     if (EditorTabs.usesRing(g.style)) RingSection(d, update)
     if (g.style == GaugeStyle.ANALOG) RecessGlassSection(d, update)
+    if (g.style == GaugeStyle.ANALOG) TapPopSection(d, update)
     if (g.style == GaugeStyle.BAR || g.style == GaugeStyle.DIGITAL) RecessRectSection(d, update)
 
     Head("値の動き")
@@ -1078,6 +1079,21 @@ private fun PanelSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) 
         update { it.copy(panelGloss = v) }
     }
     Hint("「埋め込み」は計器の液晶窓のように、上の縁から内側へ短い影を落とし、ふちを細く暗くして、表示部が文字盤の奥に沈んでいるように見せます。")
+}
+
+/** アナログ: タップで今の値と最大値を大きく出す */
+@Composable
+private fun TapPopSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
+    Head("タップで大きく出す")
+    SwitchLine("タップしたら今の値と最大値を大きく出す", "最大値を更新したときと同じく、メーターいっぱいに出します。最大値は「ピーク値」の最大値の印がオンのときに出ます。最大値の更新で大きく出すときは、そちらを優先します", d.tapPop) { v ->
+        update { it.copy(tapPop = v) }
+    }
+    if (d.tapPop) {
+        ColorLine("文字の色 (既定 = 数値の色)", d.tapPopColor, d.valueColor?.let { Color(it) } ?: GaugeColors.Text) { c -> update { it.copy(tapPopColor = c) } }
+        ColorLine("背景の色 (既定 = 黒)", d.tapPopBgColor, Color.Black) { c -> update { it.copy(tapPopBgColor = c) } }
+        SliderLine("背景の濃さ (0 = 透明)", d.tapPopBgAlpha * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(tapPopBgAlpha = snap(v, 5f) / 100f) } }
+        SliderLine("出す時間", d.tapPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(tapPopSec = snap(v, 0.5f)) } }
+    }
 }
 
 /** バー・デジタル・地図: 背景からのくぼみ (角の丸い四角の穴) */

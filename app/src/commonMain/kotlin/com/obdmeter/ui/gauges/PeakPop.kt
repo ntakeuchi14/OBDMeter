@@ -55,6 +55,12 @@ object PeakPop {
     fun hide(key: String?) { val c = current; if (key != null && c != null && c.key == key && c.visible) current = c.copy(visible = false) }
 }
 
+/** タップで大きく出す要求 (メーター → 最後にタップした時刻) */
+object TapPop {
+    val requests = androidx.compose.runtime.mutableStateMapOf<String, Long>()
+    fun request(key: String) { requests[key] = com.obdmeter.util.nowMs() }
+}
+
 /** 画面いっぱいの最大値 (ダッシュボードの一番手前に置く。タッチは受け取らない) */
 @Composable
 fun PeakPopOverlay(modifier: Modifier) {
@@ -64,7 +70,9 @@ fun PeakPopOverlay(modifier: Modifier) {
 
 /** 大きな最大値 ([visible] で出てくる・消えていく)。[name] があれば上に項目名 */
 @Composable
-internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, visible: Boolean, modifier: Modifier, bg: Color) {
+internal fun PeakPopText(text: String, unit: String, name: String?, color: Color, font: FontFamily, visible: Boolean, modifier: Modifier, bg: Color,
+    /** 下に出すもう 1 行 (タップのときの最大値) */
+    sub: String? = null) {
     val anim = remember { Animatable(0f) }
     LaunchedEffect(visible) {
         anim.animateTo(if (visible) 1f else 0f, tween(if (visible) 250 else 400, easing = FastOutSlowInEasing))
@@ -80,7 +88,7 @@ internal fun PeakPopText(text: String, unit: String, name: String?, color: Color
         val h = with(density) { maxHeight.toPx() }
         // 幅・高さに収まる大きさ (文字の幅は高さの 0.62 倍くらい)
         val chars = max(4, text.length)
-        val valuePx = min(w * 0.92f / (chars * 0.62f), h * (if (name != null || unit.isNotEmpty()) 0.5f else 0.7f))
+        val valuePx = min(w * 0.92f / (chars * 0.62f), h * (if (sub != null) 0.38f else if (name != null || unit.isNotEmpty()) 0.5f else 0.7f))
         val small = valuePx * 0.32f
         val glow = Shadow(color.copy(alpha = 0.8f), Offset.Zero, valuePx * 0.18f)
         Column(
@@ -94,6 +102,12 @@ internal fun PeakPopText(text: String, unit: String, name: String?, color: Color
                 style = TextStyle(fontSize = with(density) { valuePx.toSp() }, fontFamily = font, fontWeight = FontWeight.Bold, shadow = glow))
             if (unit.isNotEmpty()) Text(unit, color = color.copy(alpha = 0.9f), textAlign = TextAlign.Center, maxLines = 1,
                 style = TextStyle(fontSize = with(density) { small.toSp() }, fontFamily = font))
+            if (sub != null) {
+                val subPx = min(valuePx * 0.5f, w * 0.85f / (max(4, sub.length) * 0.62f))
+                Text(sub, color = color.copy(alpha = 0.95f), textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                    style = TextStyle(fontSize = with(density) { subPx.toSp() }, fontFamily = font, fontWeight = FontWeight.Bold,
+                        shadow = Shadow(color.copy(alpha = 0.6f), Offset.Zero, subPx * 0.15f)))
+            }
         }
     }
 }
