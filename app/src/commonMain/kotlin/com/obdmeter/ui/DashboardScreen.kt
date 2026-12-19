@@ -22,6 +22,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -380,8 +385,10 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
                         enabled = pager.currentPage > 0,
                     ) { Text("◀") }
                 }
-                Text(current?.name ?: "", fontWeight = FontWeight.Bold, maxLines = 1,
-                    color = if (current?.hidden == true) GaugeColors.SubText else Color.Unspecified)
+                // 長いページ名でボタンが押し出されないように、名前は 1 行で省略する
+                Text(current?.name ?: "", fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    color = if (current?.hidden == true) GaugeColors.SubText else Color.Unspecified,
+                    modifier = Modifier.widthIn(max = 180.dp))
                 if (current?.hidden == true) Text("(隠しページ)", color = GaugeColors.SubText, fontSize = 12.sp)
                 if (shown.size > 1) {
                     IconButton(
@@ -443,24 +450,42 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
                 }
             }
         } else if (shown.size > 1) {
-            Row(
-                modifier.fillMaxWidth().padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.Center,
-            ) {
+            // ページが多い・名前が長いときは 1 行のまま横にスクロール (折り返してバーが高くなり、上のボタンを覆わないように)
+            val tabScroll = rememberScrollState()
+            BoxWithConstraints(modifier.fillMaxWidth()) {
+                val boxW = constraints.maxWidth
+                Row(
+                    Modifier.widthIn(min = maxWidth).horizontalScroll(tabScroll).padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 shown.forEachIndexed { i, d ->
                     val selected = i == pager.currentPage
+                    var tabX by remember { mutableStateOf(0 to 0) }
+                    // 今のページのタブが見えるように寄せる
+                    LaunchedEffect(selected, tabX) {
+                        if (selected && tabX.second > 0) {
+                            val (x, w) = tabX
+                            val target = (x + w / 2 - boxW / 2).coerceIn(0, tabScroll.maxValue)
+                            if (x < tabScroll.value || x + w > tabScroll.value + boxW) tabScroll.animateScrollTo(target)
+                        }
+                    }
                     Text(
                         d.name,
                         color = if (selected) GaugeColors.Text else GaugeColors.SubText,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         fontSize = 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
+                            .onGloballyPositioned { c -> tabX = c.positionInParent().x.toInt() to c.size.width }
+                            .widthIn(max = 220.dp)
                             .padding(horizontal = 4.dp)
                             .clip(RoundedCornerShape(50))
                             .background(if (selected) GaugeColors.CardBorder else Color.Transparent)
                             .clickable { scope.launch { pager.animateScrollToPage(i) } }
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     )
+                }
                 }
             }
         }
