@@ -1291,7 +1291,8 @@ private fun ValueNameUnitSection(g: GaugeConfig, update: ((GaugeDesign) -> Gauge
     }
     if (d.showValue) {
         ColorLine("数値の色", d.valueColor, GaugeColors.Text) { c -> update { it.copy(valueColor = c) } }
-        SliderLine("数値の大きさ", d.valueSize * 100, 30f..300f, "%.0f%%") { v -> update { it.copy(valueSize = snap(v, 5f) / 100f) } }
+        // デジタルは数字だけの表示に使うので、大きくできるように
+        SliderLine("数値の大きさ", d.valueSize * 100, 30f..(if (g.style == GaugeStyle.DIGITAL) 500f else 300f), "%.0f%%") { v -> update { it.copy(valueSize = snap(v, 5f) / 100f) } }
         if (positions) {
             SliderLine("数値の縦位置 (中心 = 0、下が +)", d.valuePosition * 100, -90f..90f, "%.0f") { v ->
                 update { it.copy(valuePosition = snap(v, 1f) / 100f) }

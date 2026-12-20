@@ -231,7 +231,7 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         // デジタル表示はメーター色を数値の色にする (以前からの動作)
         valueColor = valueColor.color(if (style == GaugeStyle.DIGITAL && color != null) accent else GaugeColors.Text),
         valuePosition = valuePosition.coerceIn(-0.9f, 0.9f),
-        valueSize = valueSize.coerceIn(0.3f, 3f),
+        valueSize = valueSize.coerceIn(0.3f, if (style == GaugeStyle.DIGITAL) 5f else 3f),
         showName = showName,
         showUnit = showUnit,
         image = backgroundImage,
