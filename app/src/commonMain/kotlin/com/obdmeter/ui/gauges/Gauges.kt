@@ -322,6 +322,9 @@ data class GaugeLook(
     val mapBuildings: Boolean = true,
     val imageBrightness: Float = 0f,
     val imageContrast: Float = 1f,
+    /** 画像の着色 (null = しない) と強さ */
+    val imageTint: Color? = null,
+    val imageTintStrength: Float = 1f,
     val showCard: Boolean = true,
     /** 取り込んだフォントの id (null = 既定) */
     val valueFont: String? = null,
@@ -665,17 +668,31 @@ internal fun animated(def: PidDef, value: Double?, smoothing: Float = 0.5f): Flo
 
 /** 画像を縦横比を保ったまま、[center] を中心に一辺 [box] の正方形に収めて描く */
 /** 背景画像の明るさ・コントラストの色の変換 (そのままなら null) */
-internal fun GaugeLook.imageFilter(): androidx.compose.ui.graphics.ColorFilter? {
-    if (imageBrightness == 0f && imageContrast == 1f) return null
-    val c = imageContrast
-    // コントラストは中間の灰色 (128) を中心に広げ、明るさはそのあと全体に足す
-    val t = 128f * (1f - c) + 255f * imageBrightness
-    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(floatArrayOf(
-        c, 0f, 0f, 0f, t,
-        0f, c, 0f, 0f, t,
-        0f, 0f, c, 0f, t,
-        0f, 0f, 0f, 1f, 0f,
-    )))
+internal fun GaugeLook.imageFilter(): androidx.compose.ui.graphics.ColorFilter? =
+    imageColorFilter(imageBrightness, imageContrast, imageTint, imageTintStrength)
+
+/**
+ * 画像の色の変換: 着色 (明るさだけを残して [tint] の色に染め、元の色と [tintStrength] の割合で混ぜる) のあと、
+ * コントラスト (中間の灰色を中心に広げる)・明るさ (全体に足す)。何もしなければ null
+ */
+internal fun imageColorFilter(brightness: Float, contrast: Float, tint: Color?, tintStrength: Float): androidx.compose.ui.graphics.ColorFilter? {
+    val s = if (tint == null) 0f else tintStrength.coerceIn(0f, 1f)
+    if (brightness == 0f && contrast == 1f && s == 0f) return null
+    val c = contrast
+    val t = 128f * (1f - c) + 255f * brightness
+    // 着色: 各色 = (1 - s) × 元の色 + s × 明るさ × 着色の色
+    val lum = floatArrayOf(0.299f, 0.587f, 0.114f)
+    val tc = floatArrayOf(tint?.red ?: 1f, tint?.green ?: 1f, tint?.blue ?: 1f)
+    val m = FloatArray(20)
+    for (row in 0..2) {
+        for (col in 0..2) {
+            val id = if (row == col) 1f else 0f
+            m[row * 5 + col] = c * ((1f - s) * id + s * tc[row] * lum[col])
+        }
+        m[row * 5 + 4] = t
+    }
+    m[18] = 1f
+    return androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(m))
 }
 
 internal fun DrawScope.drawImageFit(image: ImageBitmap, center: Offset, box: Float, filter: androidx.compose.ui.graphics.ColorFilter? = null) {

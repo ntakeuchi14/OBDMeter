@@ -487,6 +487,9 @@ data class GaugeDesign(
     val imageBrightness: Float = 0f,
     /** 背景画像のコントラスト (1 = そのまま、0 = 灰色一色〜2 = 2 倍) */
     val imageContrast: Float = 1f,
+    /** 画像の着色: 明るさだけを残してこの色に染める (null = 着色しない)・その強さ (0〜1) */
+    val imageTint: Long? = null,
+    val imageTintStrength: Float = 1f,
     /** 名前・単位の位置のずれ (メーターの大きさに対する比率。右・下が正) と色 (null = 文字の色と同じ) */
     val nameOffsetX: Float = 0f,
     val nameOffsetY: Float = 0f,
@@ -796,7 +799,8 @@ fun GaugeConfig.forGlow(glowOff: Boolean): GaugeConfig =
  * 値テーブル ([style] = TABLE) では値の部分の背景画像も
  */
 fun GaugeDesign.withGlowOffFrom(o: GaugeDesign, style: GaugeStyle): GaugeDesign =
-    withColorsFrom(o).copy(imageBrightness = o.imageBrightness, imageContrast = o.imageContrast).let {
+    withColorsFrom(o).copy(imageBrightness = o.imageBrightness, imageContrast = o.imageContrast,
+        imageTint = o.imageTint, imageTintStrength = o.imageTintStrength).let {
     when (style) {
         GaugeStyle.IMAGE -> it.copy(backgroundImage = o.backgroundImage)
         GaugeStyle.TABLE -> it.copy(tableValueImage = o.tableValueImage)
@@ -896,6 +900,9 @@ data class PageBackground(
     /** 画像の明るさ (-1〜1、0 = そのまま)・コントラスト (1 = そのまま) */
     val imageBrightness: Float = 0f,
     val imageContrast: Float = 1f,
+    /** 画像の着色: 明るさだけを残してこの色に染める (null = 着色しない)・その強さ (0〜1) */
+    val imageTint: Long? = null,
+    val imageTintStrength: Float = 1f,
     /** 画像をページ全体に繰り返して敷き詰める ([tileScale] = 画像 1 枚の大きさ。1 = 画像の元の大きさ) */
     val imageTile: Boolean = false,
     val tileScale: Float = 1f,

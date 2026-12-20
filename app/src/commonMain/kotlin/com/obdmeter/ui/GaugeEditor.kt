@@ -1644,6 +1644,11 @@ private fun ImageTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> U
         if (d.imageBrightness != 0f || d.imageContrast != 1f) {
             TextButton(onClick = { update { it.copy(imageBrightness = 0f, imageContrast = 1f) } }) { Text("明るさ・コントラストを元に戻す") }
         }
+        ColorLine("画像の着色 (既定 = 着色しない)", d.imageTint, Color.White) { c -> update { it.copy(imageTint = c) } }
+        if (d.imageTint != null) {
+            SliderLine("着色の強さ", d.imageTintStrength * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(imageTintStrength = snap(v, 5f) / 100f) } }
+            Hint("画像の明るさだけを残して、選んだ色に染めます (白い部分がその色、黒い部分は黒のまま)。強さを下げると元の色と混ざります。")
+        }
         SliderLine("画像の横位置 (右が +)", d.imageOffsetX * 100, -50f..50f, "%.0f%%") { v ->
             update { it.copy(imageOffsetX = snap(v, 1f) / 100f) }
         }
@@ -2483,6 +2488,10 @@ internal fun PageBackgroundDialog(
                             }
                             SliderLine("明るさ", bg.imageBrightness * 100, -100f..100f, "%+.0f") { v -> bg = bg.copy(imageBrightness = snap(v, 1f) / 100f) }
                             SliderLine("コントラスト", bg.imageContrast * 100, 0f..300f, "%.0f%%") { v -> bg = bg.copy(imageContrast = snap(v, 1f) / 100f) }
+                            ColorLine("着色 (既定 = 着色しない)", bg.imageTint, Color.White) { c -> bg = bg.copy(imageTint = c) }
+                            if (bg.imageTint != null) {
+                                SliderLine("着色の強さ", bg.imageTintStrength * 100, 0f..100f, "%.0f%%") { v -> bg = bg.copy(imageTintStrength = snap(v, 5f) / 100f) }
+                            }
                             SliderLine("不透明度", bg.imageAlpha * 100, 0f..100f, "%.0f%%") { v -> bg = bg.copy(imageAlpha = snap(v, 1f) / 100f) }
                         }
 

@@ -34,7 +34,8 @@ fun PageBackgroundView(bg: PageBackground, modifier: Modifier) {
             val pc = (bg.patternColor?.let { Color(it) } ?: autoPatternColor(base)).copy(alpha = bg.patternAlpha.coerceIn(0f, 1f))
             drawPattern(bg.pattern, pc, base, (24f * density * bg.patternScale.coerceIn(0.2f, 6f)))
         }
-        val filter = GaugeLook(imageBrightness = bg.imageBrightness.coerceIn(-1f, 1f), imageContrast = bg.imageContrast.coerceIn(0f, 3f)).imageFilter()
+        val filter = imageColorFilter(bg.imageBrightness.coerceIn(-1f, 1f), bg.imageContrast.coerceIn(0f, 3f),
+            bg.imageTint?.let { Color(it) }, bg.imageTintStrength)
         if (image != null && image.width > 0 && bg.imageTile) {
             // 繰り返し: 画像 1 枚を [tileScale] 倍にして、ページの左上からすき間なく敷き詰める
             val k = bg.tileScale.coerceIn(0.05f, 10f)
