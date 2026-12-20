@@ -55,6 +55,20 @@ object PeakPop {
     fun hide(key: String?) { val c = current; if (key != null && c != null && c.key == key && c.visible) current = c.copy(visible = false) }
 }
 
+/** メーターいっぱいに大きく出す表示の中身 */
+data class CardPop(
+    val text: String, val unit: String, val sub: String?, val color: Color, val font: FontFamily, val bg: Color, val visible: Boolean,
+)
+
+/** ダッシュボードで、メーターいっぱいに大きく出す表示 (メーター → 中身)。ほかのメーターより手前の層に描く */
+object CardPops {
+    val states = androidx.compose.runtime.mutableStateMapOf<String, CardPop>()
+    fun put(key: String, pop: CardPop?) {
+        if (pop == null) { if (key in states) states.remove(key) }
+        else if (states[key] != pop) states[key] = pop
+    }
+}
+
 /** タップで大きく出す要求 (メーター → 最後にタップした時刻) */
 object TapPop {
     val requests = androidx.compose.runtime.mutableStateMapOf<String, Long>()

@@ -332,14 +332,17 @@ data class GaugeLook(
 val LocalFontLibrary = staticCompositionLocalOf<Map<String, FontEntry>> { emptyMap() }
 
 /** 描画に使うフォント。value は数値、label は目盛りの数字・名前・単位 */
-class GaugeFontSet(val value: FontFamily, val label: FontFamily?)
+class GaugeFontSet(val value: FontFamily, val label: FontFamily?, valueSet: Boolean = true) {
+    /** 最大値の文字・大きく出す表示のフォント: 数値のフォント、なければ目盛りの数字のフォント、どちらも無ければ数値の標準 */
+    val text: FontFamily = if (valueSet) value else label ?: value
+}
 
 @Composable
 fun rememberGaugeFonts(look: GaugeLook): GaugeFontSet {
     val lib = LocalFontLibrary.current
     val value = com.obdmeter.ui.rememberFontFamily(look.valueFont?.let { lib[it] })
     val label = com.obdmeter.ui.rememberFontFamily(look.labelFont?.let { lib[it] })
-    return remember(value, label) { GaugeFontSet(value ?: FontFamily.Monospace, label) }
+    return remember(value, label) { GaugeFontSet(value ?: FontFamily.Monospace, label, value != null) }
 }
 
 /**
@@ -405,6 +408,8 @@ fun GaugeCard(
     /** 描く部分 (アナログの針を別の層にするとき) */
     layer: GaugeLayer = GaugeLayer.ALL,
     needleState: MutableFloatState? = null,
+    /** 大きく出す表示 (タップ・最大値の更新) をここに描かず、[CardPops] に置いて一番手前に描いてもらう */
+    popsOnTop: Boolean = false,
 ) {
     val shape = RoundedCornerShape(14.dp)
     if (layer == GaugeLayer.NEEDLE) {
@@ -499,7 +504,7 @@ fun GaugeCard(
         androidx.compose.runtime.LaunchedEffect(at) {
             val screen = look.peakPop == "SCREEN" && peakKey != null
             fun show(p: Double) {
-                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, def.format(p), def.unitText, look.peakPopColor, popFonts.value, look.peakPopBg))
+                if (screen) PeakPop.show(PeakPop.Info(peakKey!!, def.shortName, def.format(p), def.unitText, look.peakPopColor, popFonts.text, look.peakPopBg))
                 else popVisible = true
             }
             fun hide() { PeakPop.hide(peakKey); popVisible = false }
@@ -588,19 +593,27 @@ fun GaugeCard(
                 }
             }
         }
-        // タップしたとき: 今の値と最大値をメーターいっぱいに (最大値の更新の表示を優先)
-        if (look.tapPop) {
-            val peakShowing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
-            androidx.compose.runtime.LaunchedEffect(peakShowing) { if (peakShowing) tapVisible = false }
-            PeakPopText(
-                if (value != null && !unsupported) def.format(value) else "--", def.unitText, null, look.tapPopColor, fonts.value,
-                tapVisible && !peakShowing, Modifier.fillMaxSize(), look.tapPopBg,
-                sub = peak?.let { "MAX " + def.format(it) },
-            )
+        // メーターいっぱいに大きく出す表示: 最大値の更新 (優先) か、タップしたときの今の値と最大値
+        val peakShowing = popVisible || (PeakPop.current?.let { it.key == peakKey && it.visible } == true)
+        if (look.tapPop) androidx.compose.runtime.LaunchedEffect(peakShowing) { if (peakShowing) tapVisible = false }
+        val cardPop: CardPop? = when {
+            popWanted && peak != null && look.peakPop == "CARD" && popVisible ->
+                CardPop(def.format(peak), def.unitText, null, look.peakPopColor, fonts.text, look.peakPopBg, true)
+            look.tapPop && tapVisible && !peakShowing ->
+                CardPop(if (value != null && !unsupported) def.format(value) else "--", def.unitText, peak?.let { "MAX " + def.format(it) },
+                    look.tapPopColor, fonts.text, look.tapPopBg, true)
+            else -> null
         }
-        // 最大値を更新したあと: メーターいっぱいに大きく
-        if (popWanted && peak != null && look.peakPop == "CARD") {
-            PeakPopText(def.format(peak), def.unitText, null, look.peakPopColor, fonts.value, popVisible, Modifier.fillMaxSize(), look.peakPopBg)
+        // 消えるときも中身はそのまま (フェードで消すため)
+        var lastPop by remember { mutableStateOf<CardPop?>(null) }
+        if (cardPop != null) lastPop = cardPop
+        val shownPop = cardPop ?: lastPop?.copy(visible = false)
+        if (popsOnTop && peakKey != null) {
+            // ほかのメーターより手前に描いてもらう (ダッシュボード)
+            androidx.compose.runtime.SideEffect { CardPops.put(peakKey, shownPop) }
+            androidx.compose.runtime.DisposableEffect(peakKey) { onDispose { CardPops.put(peakKey, null) } }
+        } else if (shownPop != null) {
+            PeakPopText(shownPop.text, shownPop.unit, null, shownPop.color, shownPop.font, shownPop.visible, Modifier.fillMaxSize(), shownPop.bg, sub = shownPop.sub)
         }
     }
 }
@@ -1080,7 +1093,7 @@ fun AnalogGauge(
             drawCenteredText(tm, "MAX " + def.format(peak),
                 // ずれは文字盤の大きさに対する割合 (メーターの縦横比が変わっても同じ位置になるように)
                 Offset(valueX + d * look.peakTextX, valueY + d * 0.17f * max(look.valueSize, 0.6f) + d * look.peakTextY),
-                TextStyle(color = look.peakTextColor, fontSize = (d * 0.05f * look.peakTextSize).toSp(), fontFamily = fonts.value))
+                TextStyle(color = look.peakTextColor, fontSize = (d * 0.05f * look.peakTextSize).toSp(), fontFamily = fonts.text))
         }
         // 背景からのくぼみ (縁から内側へ落ちる影と、下の縁の光)
         if (look.recessDepth > 0f) fx.recess.draw(this, listOf(center, outer, look.recessDepth)) { drawRecess(center, outer, look.recessDepth) }
@@ -1472,7 +1485,7 @@ private fun DrawScope.drawBar(
         if (look.peakMark) drawLine(look.peakColor, a, b, max(1f, max(2f, h * 0.25f) * look.peakMarkWidth))
         if (look.showPeakValue) {
             val t = tm.measure("MAX " + def.format(peak),
-                TextStyle(color = look.peakTextColor, fontSize = (unit * 0.12f * look.peakTextSize).toSp(), fontFamily = fonts.value))
+                TextStyle(color = look.peakTextColor, fontSize = (unit * 0.12f * look.peakTextSize).toSp(), fontFamily = fonts.text))
             drawTextHit(t, topLeft = Offset(4f + size.width * look.peakTextX, size.height * look.peakTextY))
         }
     }
@@ -1547,7 +1560,7 @@ fun DigitalGauge(
         }
         if (peak != null) {
             val t = tm.measure("MAX " + def.format(peak),
-                TextStyle(color = look.peakTextColor, fontSize = (unit * 0.12f * look.peakTextSize).toSp(), fontFamily = fonts.value))
+                TextStyle(color = look.peakTextColor, fontSize = (unit * 0.12f * look.peakTextSize).toSp(), fontFamily = fonts.text))
             drawTextHit(t, topLeft = Offset(size.width - t.size.width - 4f + size.width * look.peakTextX, size.height * look.peakTextY))
         }
     }

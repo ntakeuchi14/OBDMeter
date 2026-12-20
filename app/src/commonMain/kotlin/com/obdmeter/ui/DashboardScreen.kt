@@ -882,7 +882,25 @@ private fun DashboardCanvas(
                         historySlot = HistorySlot.of(dashboard.id, g.id),
                         layer = if (g.style == GaugeStyle.ANALOG && !(editing && selecting) && !g.design.needleSameZ) com.obdmeter.ui.gauges.GaugeLayer.BODY
                             else com.obdmeter.ui.gauges.GaugeLayer.ALL,
-                        needleState = needle, glowOff = dashboard.glowOff, foreground = foreground)
+                        needleState = needle, glowOff = dashboard.glowOff, foreground = foreground, popsOnTop = !editing)
+                }
+            }
+        }
+
+        // メーターいっぱいに大きく出す表示 (タップ・最大値の更新): どのメーター・針よりも手前に描く
+        if (!editing) dashboard.gauges.forEach { g ->
+            val pop = com.obdmeter.ui.gauges.CardPops.states[g.id.toString()] ?: return@forEach
+            key("pop", g.id) {
+                val r = preview[g.id] ?: intArrayOf(g.x, g.y, g.w, g.h)
+                Box(
+                    Modifier.zIndex(NEEDLE_Z + 1f)
+                        .offset(with(density) { (r[0] * cellWPx).toDp() }, with(density) { (r[1] * cellHPx).toDp() })
+                        .wrapContentSize(Alignment.TopStart, unbounded = true)
+                        .size(with(density) { (r[2] * cellWPx).toDp() }, with(density) { (r[3] * cellHPx).toDp() })
+                        // メーター本体と同じ余白 (枠 3dp + カードの中 2dp / カードありは 8dp)
+                        .padding(3.dp).padding(if (g.design.showCard) 8.dp else 2.dp)
+                ) {
+                    com.obdmeter.ui.gauges.PeakPopText(pop.text, pop.unit, null, pop.color, pop.font, pop.visible, Modifier.fillMaxSize(), pop.bg, sub = pop.sub)
                 }
             }
         }
@@ -1002,6 +1020,8 @@ fun GaugeView(
     glowOff: Boolean = false,
     /** ページの前景色 (発光の ON / OFF ボタンで設定。色, 変える部分)。null = 各メーターの色のまま */
     foreground: Pair<Color, Set<com.obdmeter.data.ColorPart>>? = null,
+    /** 大きく出す表示をほかのメーターより手前の層に描く (ダッシュボード) */
+    popsOnTop: Boolean = false,
 ) {
     if (def != null) {
         GaugeCard(
@@ -1028,6 +1048,7 @@ fun GaugeView(
             historySlot = historySlot,
             layer = layer,
             needleState = needleState,
+            popsOnTop = popsOnTop && layer != com.obdmeter.ui.gauges.GaugeLayer.NEEDLE,
         )
     } else if (layer != com.obdmeter.ui.gauges.GaugeLayer.NEEDLE) {
         // 削除されたカスタム PID など
