@@ -407,6 +407,8 @@ data class GaugeDesign(
     val tapPopBgColor: Long? = null,
     val tapPopBgAlpha: Float = 0.6f,
     val tapPopSec: Float = 3f,
+    /** タップに加えて、ページを切り替えて表示したとき・最初に表示したときにも出す */
+    val tapPopOnShow: Boolean = false,
     /** 大きく出す最大値の最低値 (最大値がこの値以上のときだけ出す。null = 指定なし) */
     val peakPopMin: Double? = null,
 

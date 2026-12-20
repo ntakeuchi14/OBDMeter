@@ -1093,6 +1093,9 @@ private fun TapPopSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign)
         ColorLine("背景の色 (既定 = 黒)", d.tapPopBgColor, Color.Black) { c -> update { it.copy(tapPopBgColor = c) } }
         SliderLine("背景の濃さ (0 = 透明)", d.tapPopBgAlpha * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(tapPopBgAlpha = snap(v, 5f) / 100f) } }
         SliderLine("出す時間", d.tapPopSec, 1f..15f, "%.1f 秒") { v -> update { it.copy(tapPopSec = snap(v, 0.5f)) } }
+        SwitchLine("ページを表示したときにも出す", "タップしたときに加えて、ページを切り替えてこのページを表示したとき・アプリを開いて最初に表示したときにも出します", d.tapPopOnShow) { v ->
+            update { it.copy(tapPopOnShow = v) }
+        }
     }
 }
 

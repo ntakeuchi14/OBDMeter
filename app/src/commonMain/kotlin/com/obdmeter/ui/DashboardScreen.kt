@@ -193,6 +193,14 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
     }
     // ページを変えたら地図操作モードを抜ける (地図の無いページでダイヤル・カーソルが効かなくならないように)
     LaunchedEffect(current?.id) { vm.exitMapMode() }
+    // ページを表示したとき (切り替え・最初の表示): 「表示したときにも出す」アナログは今の値と最大値を大きく出す
+    LaunchedEffect(current?.id, editing) {
+        if (editing) return@LaunchedEffect
+        val page = current ?: return@LaunchedEffect
+        delay(300) // めくり終わってから
+        page.gauges.filter { it.style == GaugeStyle.ANALOG && it.design.tapPop && it.design.tapPopOnShow }
+            .forEach { com.obdmeter.ui.gauges.TapPop.request(it.id.toString()) }
+    }
 
     // 最後に表示していたページから始める (戻すまでは表示中のページを記録しない)
     var pageRestored by remember { mutableStateOf(false) }
