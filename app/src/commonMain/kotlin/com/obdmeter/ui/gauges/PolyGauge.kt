@@ -221,7 +221,7 @@ fun PolyGauge(
         val w = size.width; val h = size.height
         val d = min(w, h)
         drawFace(look)
-        image?.let { drawImageFit(it, Offset(w / 2 + w * look.imageOffsetX, h / 2 + h * look.imageOffsetY), max(w, h) * look.imageScale, look.imageFilter()) }
+        image?.let { drawImageFit(it, Offset(w / 2 + w * look.imageOffsetX, h / 2 + h * look.imageOffsetY), max(w, h) * look.imageScale, look.imageFilter(), look.imageGlowSpec(kotlin.math.min(w, h))) }
         val c = Offset(w / 2f, h / 2f)
         // 針の軸 (針と帯・目盛りの向きを決める)
         val aim = Offset(c.x + w * look.pivotX, c.y + h * look.pivotY)

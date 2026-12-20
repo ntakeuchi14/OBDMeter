@@ -490,6 +490,10 @@ data class GaugeDesign(
     /** 画像の着色: 明るさだけを残してこの色に染める (null = 着色しない)・その強さ (0〜1) */
     val imageTint: Long? = null,
     val imageTintStrength: Float = 1f,
+    /** 画像の発光: 強さ (0 = なし〜1)・色 (null = 着色の色、着色しなければ白)・広がり (メーターの短い辺に対する割合) */
+    val imageGlow: Float = 0f,
+    val imageGlowColor: Long? = null,
+    val imageGlowSize: Float = 0.05f,
     /** 名前・単位の位置のずれ (メーターの大きさに対する比率。右・下が正) と色 (null = 文字の色と同じ) */
     val nameOffsetX: Float = 0f,
     val nameOffsetY: Float = 0f,
@@ -800,7 +804,8 @@ fun GaugeConfig.forGlow(glowOff: Boolean): GaugeConfig =
  */
 fun GaugeDesign.withGlowOffFrom(o: GaugeDesign, style: GaugeStyle): GaugeDesign =
     withColorsFrom(o).copy(imageBrightness = o.imageBrightness, imageContrast = o.imageContrast,
-        imageTint = o.imageTint, imageTintStrength = o.imageTintStrength).let {
+        imageTint = o.imageTint, imageTintStrength = o.imageTintStrength,
+        imageGlow = o.imageGlow, imageGlowColor = o.imageGlowColor, imageGlowSize = o.imageGlowSize).let {
     when (style) {
         GaugeStyle.IMAGE -> it.copy(backgroundImage = o.backgroundImage)
         GaugeStyle.TABLE -> it.copy(tableValueImage = o.tableValueImage)

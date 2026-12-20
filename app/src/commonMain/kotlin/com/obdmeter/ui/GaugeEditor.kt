@@ -192,7 +192,7 @@ fun GaugeSettingsDialog(
                                     style = draft.style,
                                     unsupported = false,
                                     // 発光 OFF 用を編集中は、ダッシュボードと同じく発光を止めて描く
-                                    look = shown.look(def).let { if (editingOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f) else it }
+                                    look = shown.look(def).let { if (editingOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f, imageGlow = 0f) else it }
                                         .let { if (draft.style == GaugeStyle.POLY && EditorTabs.keepOrFirst(draft.style, tab) == EditorTab.SHAPE) it.copy(polyShowPoints = true) else it },
                                     modifier = if (warpDrag) previewModifier.then(scaleWarpDrag(shown, def, ::update))
                                         // 折れ線メーター: 「形・目盛り」タブでは、プレビューの角を指で動かせる
@@ -1648,6 +1648,12 @@ private fun ImageTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> U
         if (d.imageTint != null) {
             SliderLine("着色の強さ", d.imageTintStrength * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(imageTintStrength = snap(v, 5f) / 100f) } }
             Hint("画像の明るさだけを残して、選んだ色に染めます (白い部分がその色、黒い部分は黒のまま)。強さを下げると元の色と混ざります。")
+        }
+        SliderLine("画像の発光 (0 = なし)", d.imageGlow * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(imageGlow = snap(v, 5f) / 100f) } }
+        if (d.imageGlow > 0f) {
+            ColorLine("発光の色 (既定 = 着色の色、着色しなければ白)", d.imageGlowColor, d.imageTint?.let { Color(it) } ?: Color.White) { c -> update { it.copy(imageGlowColor = c) } }
+            SliderLine("発光の広がり", d.imageGlowSize * 100, 0.5f..20f, "%.1f%%") { v -> update { it.copy(imageGlowSize = snap(v, 0.5f) / 100f) } }
+            Hint("画像の形に沿って周りをぼんやり光らせます (透明な部分のある画像向け)。発光 ON / OFF で別々に決められます。")
         }
         SliderLine("画像の横位置 (右が +)", d.imageOffsetX * 100, -50f..50f, "%.0f%%") { v ->
             update { it.copy(imageOffsetX = snap(v, 1f) / 100f) }

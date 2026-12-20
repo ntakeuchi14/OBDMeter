@@ -325,6 +325,10 @@ data class GaugeLook(
     /** 画像の着色 (null = しない) と強さ */
     val imageTint: Color? = null,
     val imageTintStrength: Float = 1f,
+    /** 画像の発光 (強さ・色・広がり) */
+    val imageGlow: Float = 0f,
+    val imageGlowColor: Color = Color.White,
+    val imageGlowSize: Float = 0.05f,
     val showCard: Boolean = true,
     /** 取り込んだフォントの id (null = 既定) */
     val valueFont: String? = null,
@@ -695,12 +699,72 @@ internal fun imageColorFilter(brightness: Float, contrast: Float, tint: Color?, 
     return androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(m))
 }
 
-internal fun DrawScope.drawImageFit(image: ImageBitmap, center: Offset, box: Float, filter: androidx.compose.ui.graphics.ColorFilter? = null) {
+/** 画像の発光の指定 ([radius] = 広がり px) */
+internal class ImageGlow(val color: Color, val strength: Float, val radius: Float)
+
+/** メーターの画像の発光 (広がりは [base] (メーターの短い辺) に対する割合)。発光しなければ null */
+internal fun GaugeLook.imageGlowSpec(base: Float): ImageGlow? =
+    if (imageGlow <= 0f) null else ImageGlow(imageGlowColor, imageGlow, base * imageGlowSize)
+
+/**
+ * 画像の発光の層: 画像の形を発光の色で塗り、少しずつずらして重ねてぼかしたもの (周りに [pad] の余白付き)。
+ * 重ねる回数が多いので、小さく作って [FxBitmapCache] に取っておき、描くときに広げて貼る
+ */
+internal fun DrawScope.imageGlowLayer(image: ImageBitmap, dw: Int, dh: Int, glow: ImageGlow): Pair<ImageBitmap, Int> {
+    val pad = kotlin.math.ceil(glow.radius * 1.2f + 2f).toInt()
+    val key = listOf("imgGlow", image, dw, dh, glow.color, glow.strength, glow.radius)
+    FxBitmapCache.get(key)?.firstOrNull()?.let { return it to pad }
+    val k = if (glow.radius > 6f) (6f / glow.radius).coerceIn(0.15f, 1f) else 1f
+    val bw = kotlin.math.ceil((dw + pad * 2) * k).toInt().coerceAtLeast(1)
+    val bh = kotlin.math.ceil((dh + pad * 2) * k).toInt().coerceAtLeast(1)
+    val sw = kotlin.math.ceil(dw * k).toInt().coerceAtLeast(1)
+    val sh = kotlin.math.ceil(dh * k).toInt().coerceAtLeast(1)
+    val tint = androidx.compose.ui.graphics.ColorFilter.tint(glow.color, androidx.compose.ui.graphics.BlendMode.SrcIn)
+    val taps = buildList {
+        add(Offset.Zero)
+        val rings = 6
+        for (ring in 1..rings) {
+            val n = 8 + ring * 4
+            val r = glow.radius * k * ring / rings
+            for (j in 0 until n) {
+                val a = 2 * kotlin.math.PI * j / n + ring * 0.37
+                add(Offset((cos(a) * r).toFloat(), (sin(a) * r).toFloat()))
+            }
+        }
+    }
+    // 重ねると濃くなるので、1 枚ずつは薄く (全部重なった中心が強さくらいになるように)
+    val each = 1f - (1f - (0.95f * glow.strength).coerceIn(0f, 0.999f)).toDouble().pow(1.0 / taps.size).toFloat() * 1f
+    val bmp = ImageBitmap(bw, bh)
+    androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(bmp),
+        androidx.compose.ui.geometry.Size(bw.toFloat(), bh.toFloat())) {
+        val p = pad * k
+        for (t in taps) {
+            drawImage(image, IntOffset.Zero, IntSize(image.width, image.height),
+                IntOffset((p + t.x).roundToInt(), (p + t.y).roundToInt()), IntSize(sw, sh), alpha = each, colorFilter = tint)
+        }
+    }
+    FxBitmapCache.put(key, listOf(bmp))
+    return bmp to pad
+}
+
+/** 画像の発光を、画像を描く場所 ([dst]・[dstSize]) の周りに貼る */
+internal fun DrawScope.drawImageGlowAt(image: ImageBitmap, dst: IntOffset, dstSize: IntSize, glow: ImageGlow) {
+    val (layer, pad) = imageGlowLayer(image, dstSize.width, dstSize.height, glow)
+    drawImage(layer, IntOffset.Zero, IntSize(layer.width, layer.height),
+        IntOffset(dst.x - pad, dst.y - pad), IntSize(dstSize.width + pad * 2, dstSize.height + pad * 2),
+        blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+}
+
+internal fun DrawScope.drawImageFit(image: ImageBitmap, center: Offset, box: Float, filter: androidx.compose.ui.graphics.ColorFilter? = null,
+    glow: ImageGlow? = null) {
     val iw = image.width.toFloat()
     val ih = image.height.toFloat()
     val scale = min(box / iw, box / ih)
     val w = (iw * scale).roundToInt()
     val h = (ih * scale).roundToInt()
+    if (glow != null && w > 0 && h > 0) {
+        drawImageGlowAt(image, IntOffset((center.x - w / 2f).roundToInt(), (center.y - h / 2f).roundToInt()), IntSize(w, h), glow)
+    }
     drawImage(
         image,
         srcOffset = IntOffset.Zero,
@@ -830,7 +894,7 @@ fun AnalogGauge(
             drawPanel(facePath, rect, look.panelStyle, look.panelDepth, look.panelGloss)
         }
         if (image != null) {
-            drawImageFit(image, Offset(center.x + d * look.imageOffsetX, center.y + d * look.imageOffsetY), d * look.imageScale, look.imageFilter())
+            drawImageFit(image, Offset(center.x + d * look.imageOffsetX, center.y + d * look.imageOffsetY), d * look.imageScale, look.imageFilter(), look.imageGlowSpec(d))
         }
 
         // 外周リング
@@ -1224,7 +1288,7 @@ fun BarGauge(
         val h = size.height
         val w = size.width
         drawFace(look)
-        image?.let { drawImageFit(it, Offset(w / 2 + w * look.imageOffsetX, h / 2 + h * look.imageOffsetY), max(w, h) * look.imageScale, look.imageFilter()) }
+        image?.let { drawImageFit(it, Offset(w / 2 + w * look.imageOffsetX, h / 2 + h * look.imageOffsetY), max(w, h) * look.imageScale, look.imageFilter(), look.imageGlowSpec(min(w, h))) }
         val unit = min(h, w * 0.5f)
         if (look.showName) {
             val name = tm.measure(def.shortName,
@@ -1531,7 +1595,7 @@ fun DigitalGauge(
         drawFace(look)
         image?.let {
             drawImageFit(it, Offset(size.width * (0.5f + look.imageOffsetX), size.height * (0.5f + look.imageOffsetY)),
-                max(size.width, size.height) * look.imageScale, look.imageFilter())
+                max(size.width, size.height) * look.imageScale, look.imageFilter(), look.imageGlowSpec(min(size.width, size.height)))
         }
         val unit = min(size.height, size.width * 0.6f)
         if (look.showName) {
@@ -2288,6 +2352,13 @@ fun PictureObject(look: GaugeLook, image: ImageBitmap?, modifier: Modifier = Mod
         val full = IntSize(kotlin.math.ceil(w).toInt() + pad * 2, kotlin.math.ceil(h).toInt() + pad * 2)
         fun put(l: ImageBitmap) = drawImage(l, IntOffset.Zero, IntSize(l.width, l.height), at, full)
         if (drop) put(fx[0])
+        // 発光 (回転・反転も画像と同じに)
+        look.imageGlowSpec(m)?.let { gl ->
+            withTransform({
+                rotate(look.imageRotation, c)
+                scale(if (look.imageFlipH) -1f else 1f, if (look.imageFlipV) -1f else 1f, c)
+            }) { drawImageGlowAt(image, dst, dstSize, gl) }
+        }
         silhouette(0f, 0f, 1f, look.imageFilter(), androidx.compose.ui.graphics.BlendMode.SrcOver)
         if (inset) for (l in fx.drop(if (drop) 1 else 0)) put(l)
     }

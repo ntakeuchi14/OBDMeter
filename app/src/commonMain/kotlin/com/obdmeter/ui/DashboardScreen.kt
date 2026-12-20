@@ -1032,7 +1032,7 @@ fun GaugeView(
             style = g.style,
             unsupported = isUnsupported(def, supported) && g.fallbackKey == null,
             look = g.look(def).let { if (noCard) it.copy(showCard = false) else it }
-                .let { if (glowOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f) else it }
+                .let { if (glowOff) it.copy(glow = 0f, scaleGlow = 0f, needleGlow = 0f, imageGlow = 0f) else it }
                 .let { l -> if (foreground != null && g.style != GaugeStyle.BUTTON) l.withForeground(foreground.first, foreground.second, g.style) else l },
             // 発光の ON / OFF ボタンは、発光している間ずっと点灯
             buttonOn = if (g.style == GaugeStyle.BUTTON && g.design.buttonAction == com.obdmeter.data.ButtonAction.TOGGLE_GLOW) !glowOff else null,

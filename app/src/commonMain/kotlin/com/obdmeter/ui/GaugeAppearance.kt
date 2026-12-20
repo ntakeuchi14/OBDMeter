@@ -268,6 +268,9 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         imageContrast = imageContrast.coerceIn(0f, 2f),
         imageTint = imageTint?.let { Color(it) },
         imageTintStrength = imageTintStrength.coerceIn(0f, 1f),
+        imageGlow = imageGlow.coerceIn(0f, 1f),
+        imageGlowColor = imageGlowColor?.let { Color(it) } ?: imageTint?.let { Color(it) } ?: Color.White,
+        imageGlowSize = imageGlowSize.coerceIn(0.005f, 0.4f),
         valueFont = valueFont,
         labelFont = labelFont,
         // 画像オブジェクトはカードを出さない (画像だけ)
