@@ -40,7 +40,8 @@ class AppCore(val platform: AppPlatform) {
         SupervisorJob() + kotlinx.coroutines.Dispatchers.Default +
             kotlinx.coroutines.CoroutineExceptionHandler { _, e -> println("AppCore: " + e.stackTraceToString()) }
     )
-    val repo: Repository = platform.repo
+    /** ページの保存は待たずに画面へ反映する (書き込みは裏で) */
+    val repo: Repository = com.obdmeter.data.FastDashboardsRepository(platform.repo, scope)
     val log = LogBuffer()
     val session = ObdSession(scope, log, platform)
     /** 折れ線グラフ用の値の記録 */
