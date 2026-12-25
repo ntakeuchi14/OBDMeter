@@ -97,6 +97,11 @@ internal fun ColorDot(color: Color, selected: Boolean, name: String, onClick: ()
     )
 }
 
+/** 項目選びの絞り込みのキーワード (アプリを閉じるまで覚えておく。同じ種類の項目を続けて追加しやすく) */
+private object ItemPickerMemory {
+    var query: String = ""
+}
+
 /**
  * 表示する項目を選ぶ。カスタム PID と標準項目を同じ一覧から選べる。
  */
@@ -113,7 +118,8 @@ fun ItemPickerDialog(
     /** 項目ごとに車からの読み方 (まとめ読み・個別読み) を出す */
     showReadKind: Boolean = false,
 ) {
-    var query by remember { mutableStateOf("") }
+    // 前に入れた絞り込みのキーワードから始める
+    var query by remember { mutableStateOf(ItemPickerMemory.query) }
     @Composable
     fun Pick(d: PidDef, unsupported: Boolean) =
         PickerRow(d, unsupported, selected?.contains(d.key), if (showReadKind) com.obdmeter.core.Pids.readKind(d, catalog::get).label else null) { onPick(d) }
@@ -128,9 +134,12 @@ fun ItemPickerDialog(
             Column {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = { query = it; ItemPickerMemory.query = it },
                     placeholder = { Text("絞り込み (例: 温度)") },
                     singleLine = true,
+                    trailingIcon = if (query.isNotEmpty()) {
+                        { TextButton(onClick = { query = ""; ItemPickerMemory.query = "" }) { Text("消す") } }
+                    } else null,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
