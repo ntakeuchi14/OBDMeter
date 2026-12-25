@@ -191,6 +191,10 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
             }
         }
     }
+    // 編集中でなければ、画面の部品にキー操作のフォーカスを取らせない (最初のダイヤル操作が空振りしないように)
+    BlockKeyFocus(!editing)
+    // 地図のあるページがあれば、地図の部品を前もって読み込む (初めて開くときに重くならないように)
+    if (dashboards.any { d -> d.gauges.any { it.style == GaugeStyle.MAP } }) WarmUpMap()
     // ページを変えたら地図操作モードを抜ける (地図の無いページでダイヤル・カーソルが効かなくならないように)
     LaunchedEffect(current?.id) { vm.exitMapMode() }
     // ページを表示したとき (切り替え・最初の表示): 「表示したときにも出す」アナログは今の値と最大値を大きく出す

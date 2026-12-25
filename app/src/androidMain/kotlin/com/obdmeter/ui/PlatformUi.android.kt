@@ -189,3 +189,39 @@ actual fun deviceScreenInfo(): String? {
     val d = (kotlin.math.round(m.density * 1000) / 1000.0).toString().trimEnd('0').trimEnd('.')
     return "この端末の画面: $w × $h px、倍率 $d (${m.densityDpi} dpi)"
 }
+
+@Composable
+actual fun BlockKeyFocus(blocked: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(view, blocked) {
+        if (blocked) {
+            // フォーカスを取れなくすると、キーはそのまま画面 (Activity) の処理に届く
+            view.isFocusableInTouchMode = false
+            view.isFocusable = false
+            if (view.hasFocus()) view.clearFocus()
+        }
+        onDispose {
+            if (blocked) {
+                view.isFocusable = true
+                view.isFocusableInTouchMode = true
+            }
+        }
+    }
+}
+
+@Composable
+actual fun WarmUpMap() {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) {
+        // 起動が落ち着いてから: 地図の部品 (Google Play 開発者サービスの中) を読み込み、地図を 1 つ作って捨てる
+        kotlinx.coroutines.delay(1500)
+        runCatching {
+            com.google.android.gms.maps.MapsInitializer.initialize(context.applicationContext, com.google.android.gms.maps.MapsInitializer.Renderer.LATEST) { }
+            val v = com.google.android.gms.maps.MapView(context)
+            v.onCreate(null)
+            v.getMapAsync { }
+            kotlinx.coroutines.delay(3000)
+            v.onDestroy()
+        }
+    }
+}

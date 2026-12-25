@@ -105,3 +105,15 @@ expect fun NavMap(options: MapOptions, camera: (speedKmh: Float?) -> Pair<Float,
 
 /** 地図の表示の設定 (配色・レイヤ) */
 data class MapOptions(val dark: Boolean, val traffic: Boolean, val type: String, val buildings: Boolean)
+
+/**
+ * ダッシュボードを出している間、画面の部品がキー操作のフォーカスを取らないようにする ([blocked])。
+ * Android はタッチのあとの最初のカーソル・ダイヤルの操作を「フォーカスを部品に移す」ことに使ってしまい、
+ * ページの切り替えが 1 回空振りしていた (右上のボタンにフォーカスが移る)
+ */
+@Composable
+expect fun BlockKeyFocus(blocked: Boolean)
+
+/** 地図のあるページを初めて開くときに重くならないよう、地図の部品を前もって読み込んでおく */
+@Composable
+expect fun WarmUpMap()

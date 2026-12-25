@@ -160,3 +160,9 @@ private fun androidLikeMetrics(bytes: ByteArray): ByteArray {
         if (changed) out else bytes
     }.getOrDefault(bytes)
 }
+
+@Composable
+actual fun BlockKeyFocus(blocked: Boolean) {}
+
+@Composable
+actual fun WarmUpMap() {}
