@@ -208,6 +208,10 @@ data class GaugeLook(
     val tableMarginRight: Float = 0f,
     val tableRowGap: Float = 0f,
     val tableColGap: Float = 0f,
+    val tableGauge: String = "NONE",
+    val tableGaugePos: String = "RIGHT",
+    val tableGaugeRatio: Float = 0.3f,
+    val tableGaugeWidth: Float = 1f,
     /** 折れ線グラフの 1 画面の期間 (ミリ秒) */
     val chartSpanMs: Long = 3_600_000L,
     val barAngle: Float = 0f,
@@ -1337,9 +1341,11 @@ internal fun glowShadow(color: Color, glow: Float, size: Float): androidx.compos
  * バー本体。直線 (角度付き) か弧、実線か破線 (マス)、先細り、範囲ごとの色分け、発光に対応する。
  * 位置 p (0〜1) ごとに太さ・色が決まり、[p0, p1] の帯を 1 つの Path として塗る。
  */
-private fun DrawScope.drawBar(
+internal fun DrawScope.drawBar(
     def: PidDef, value: Double?, f: Float, warn: Boolean, look: GaugeLook, peak: Double?,
     tm: TextMeasurer, fonts: GaugeFontSet, unit: Float, peakReturn: Float = 0f,
+    /** 横向きのバーを下寄せでなく上下の真ん中に置く (値テーブルの小さなゲージ) */
+    centered: Boolean = false,
 ) {
     val w = size.width
     val h = size.height
@@ -1362,7 +1368,7 @@ private fun DrawScope.drawBar(
     if (!arc) {
         val angle = look.barAngle
         val rad = com.obdmeter.util.toRadians(angle.toDouble())
-        val pivot = if (angle == 0f) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
+        val pivot = if (angle == 0f && !centered) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
         lineLen = if (angle == 0f) w else {
             val c = abs(cos(rad)).toFloat()
             val sn = abs(sin(rad)).toFloat()

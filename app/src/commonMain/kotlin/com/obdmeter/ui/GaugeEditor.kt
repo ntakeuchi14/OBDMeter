@@ -1461,6 +1461,7 @@ private fun ButtonTab(
 private fun TableTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> Unit, onPickFont: (String) -> Unit) {
     val d = g.design
     TableLayoutSettings(g, update)
+    TableGaugeSection(d, update)
     FontSection(d, onPickFont)
     Head("文字の色")
     ColorLine("値の色", d.valueColor, GaugeColors.Text) { c -> update { it.copy(valueColor = c) } }
@@ -1470,6 +1471,43 @@ private fun TableTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> U
     if (d.showUnit) ColorLine("単位の色 (既定 = 文字の色)", d.unitColor, labelDefault) { c -> update { it.copy(unitColor = c) } }
     GlowSection(g, update)
     CardSwitch(d, update)
+}
+
+/** 値テーブル: 各行の小さなゲージ (バー・半円)。色・マス・色分け・発光はバーメーターと同じ設定 */
+@Composable
+private fun TableGaugeSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
+    Head("各行のゲージ")
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        for ((key, label) in listOf("NONE" to "なし", "BAR" to "バー", "ARC" to "半円")) {
+            FilterChip(d.tableGauge == key, { update { it.copy(tableGauge = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+        }
+    }
+    if (d.tableGauge == "NONE") return
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        for ((key, label) in listOf("RIGHT" to "行の右に置く", "BACK" to "値の後ろに重ねる")) {
+            FilterChip(d.tableGaugePos == key, { update { it.copy(tableGaugePos = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+        }
+    }
+    if (d.tableGaugePos == "RIGHT") {
+        SliderLine("ゲージの幅 (行の幅に対して)", d.tableGaugeRatio * 100, 5f..80f, "%.0f%%") { v -> update { it.copy(tableGaugeRatio = snap(v, 1f) / 100f) } }
+    }
+    SliderLine("ゲージの太さ", d.tableGaugeWidth * 100, 20f..400f, "%.0f%%") { v -> update { it.copy(tableGaugeWidth = snap(v, 5f) / 100f) } }
+    ColorLine("ゲージの色", d.color, GaugeColors.Accent) { c -> update { it.copy(color = c) } }
+    ColorLine("下地の色 (既定 = 灰色)", d.trackColor, GaugeColors.Track) { c -> update { it.copy(trackColor = c) } }
+    Row {
+        FilterChip(d.barSegments == 0, { update { it.copy(barSegments = 0) } }, { Text("実線") }, Modifier.padding(end = 6.dp))
+        FilterChip(d.barSegments > 0, { update { it.copy(barSegments = if (it.barSegments > 0) it.barSegments else 20) } }, { Text("破線 (デジパネ風)") })
+    }
+    if (d.barSegments > 0) {
+        SliderLine("マスの数", d.barSegments.toFloat(), 3f..80f, "%.0f") { v -> update { it.copy(barSegments = v.roundToInt()) } }
+        SliderLine("マスの間のすき間", d.barSegmentGap * 100, 5f..80f, "%.0f%%") { v -> update { it.copy(barSegmentGap = snap(v, 1f) / 100f) } }
+    }
+    SwitchLine("範囲で色分けする", "通常の色 → 中間の色 → 警告の色 の順に、位置ごとに塗り分けます (警告の範囲は項目ごとの警告の値)", d.barZoneColors) { v ->
+        update { it.copy(barZoneColors = v) }
+    }
+    if (d.barZoneColors) ColorLine("中間の色", d.barMidColor, Color(0xFFFFC107)) { c -> update { it.copy(barMidColor = c) } }
+    SliderLine("ゲージの発光 (0 = なし)", d.arcGlow * 100, 0f..200f, "%.0f%%") { v -> update { it.copy(arcGlow = snap(v, 5f) / 100f) } }
+    Hint("各項目の値の範囲 (最小〜最大) でゲージを描きます。警告の値を超えると警告の色になります。色・マス・色分け・発光はバーメーターと同じ描き方です。")
 }
 
 // ---------------------------------------------------------------------------

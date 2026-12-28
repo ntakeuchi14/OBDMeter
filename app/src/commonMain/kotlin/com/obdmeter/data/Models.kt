@@ -630,6 +630,14 @@ data class GaugeDesign(
     val tableRowGap: Float = 0f,
     /** 値テーブル: 左右に並んだ段と段の間 (dp。最後の段の右には付けない) */
     val tableColGap: Float = 0f,
+    /** 値テーブル: 各行に小さなゲージを付ける "NONE" / "BAR" (バー) / "ARC" (半円) */
+    val tableGauge: String = "NONE",
+    /** ゲージの置き場所 "RIGHT" (行の右に列を足す) / "BACK" (値の後ろに重ねる) */
+    val tableGaugePos: String = "RIGHT",
+    /** 右に置くときのゲージの列の幅 (行の幅に対する割合) */
+    val tableGaugeRatio: Float = 0.3f,
+    /** ゲージの太さ (1 = 標準) */
+    val tableGaugeWidth: Float = 1f,
     // --- 折れ線グラフ ---
     /** 1 画面に表示する期間 (秒)。左右のスクロールで記録の全期間を見られる */
     val chartSpanSec: Int = 3600,
