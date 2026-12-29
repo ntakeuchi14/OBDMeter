@@ -210,6 +210,8 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
         val unitW = if (look.showUnit && !inlineUnit) look.tableUnitRatio else 0f
         // 各行の小さなゲージ (バーは値の下か上、半円は値をぐるっと囲む)
         val gaugeOn = look.tableGauge == "BAR" || look.tableGauge == "ARC"
+        // 弧で囲むときは、数値を弧の内側に収まる大きさにする
+        val arcScale = if (look.tableGauge == "ARC") 0.5f else 1f
         val valueW = (1f - nameW - unitW).coerceAtLeast(0.15f)
         // 行・段の位置を直接決めて置く (間をマイナスにすると、文字の上下の空きを重ねて詰められる)
         Box(Modifier.fillMaxSize()) {
@@ -284,15 +286,15 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                                     ghostText(s.def),
                                                     color = look.valueColor.copy(alpha = look.ghostAlpha),
                                                     fontFamily = fonts.value, fontWeight = FontWeight.Bold,
-                                                    fontSize = base * look.valueSize, maxLines = 1, softWrap = false,
+                                                    fontSize = base * look.valueSize * arcScale, maxLines = 1, softWrap = false,
                                                 )
                                                 Text(
                                                     s.def.format(s.value),
                                                     color = vColor,
                                                     fontFamily = fonts.value, fontWeight = FontWeight.Bold,
-                                                    fontSize = base * look.valueSize, maxLines = 1, softWrap = false,
+                                                    fontSize = base * look.valueSize * arcScale, maxLines = 1, softWrap = false,
                                                     style = androidx.compose.ui.text.TextStyle(
-                                                        shadow = glowShadow(vColor, look.glow, with(density) { (base * look.valueSize).toPx() }),
+                                                        shadow = glowShadow(vColor, look.glow, with(density) { (base * look.valueSize * arcScale).toPx() }),
                                                     ),
                                                 )
                                             }
