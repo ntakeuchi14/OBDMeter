@@ -210,6 +210,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
         val unitW = if (look.showUnit && !inlineUnit) look.tableUnitRatio else 0f
         // 各行の小さなゲージ (バーは値の下か上、半円は値をぐるっと囲む)
         val gaugeOn = look.tableGauge == "BAR" || look.tableGauge == "ARC"
+        val valueW = (1f - nameW - unitW).coerceAtLeast(0.15f)
         // 弧で囲むときは、数値を弧の内側に収まる大きさにする
         // (弧の円の直径 = 値の枠の幅と高さの小さい方。その 2 割の文字の高さにする)
         val arcScale = if (look.tableGauge != "ARC") 1f else {
@@ -218,7 +219,6 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
             val want = with(density) { (min(boxW, boxH) * 0.22f).toSp() }
             (want.value / (base.value * look.valueSize).coerceAtLeast(0.1f)).coerceAtMost(1f)
         }
-        val valueW = (1f - nameW - unitW).coerceAtLeast(0.15f)
         // 行・段の位置を直接決めて置く (間をマイナスにすると、文字の上下の空きを重ねて詰められる)
         Box(Modifier.fillMaxSize()) {
             for (c in 0 until cols) {
