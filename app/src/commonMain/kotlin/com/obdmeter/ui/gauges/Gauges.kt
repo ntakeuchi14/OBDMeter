@@ -209,8 +209,7 @@ data class GaugeLook(
     val tableRowGap: Float = 0f,
     val tableColGap: Float = 0f,
     val tableGauge: String = "NONE",
-    val tableGaugePos: String = "RIGHT",
-    val tableGaugeRatio: Float = 0.3f,
+    val tableGaugePos: String = "BELOW",
     val tableGaugeWidth: Float = 1f,
     /** 折れ線グラフの 1 画面の期間 (ミリ秒) */
     val chartSpanMs: Long = 3_600_000L,
@@ -1344,8 +1343,13 @@ internal fun glowShadow(color: Color, glow: Float, size: Float): androidx.compos
 internal fun DrawScope.drawBar(
     def: PidDef, value: Double?, f: Float, warn: Boolean, look: GaugeLook, peak: Double?,
     tm: TextMeasurer, fonts: GaugeFontSet, unit: Float, peakReturn: Float = 0f,
-    /** 横向きのバーを下寄せでなく上下の真ん中に置く (値テーブルの小さなゲージ) */
+    /**
+     * 値テーブルの小さなゲージ用。横向きのバーの置き場所 (0 = 上下の真ん中, 1 = 下の端, -1 = 上の端) と、
+     * 弧を枠いっぱいに収めず、円の中心を枠の真ん中に置く (真ん中の数値をぐるっと囲む)
+     */
     centered: Boolean = false,
+    barEdge: Int = 0,
+    arcAroundCenter: Boolean = false,
 ) {
     val w = size.width
     val h = size.height
@@ -1368,7 +1372,8 @@ internal fun DrawScope.drawBar(
     if (!arc) {
         val angle = look.barAngle
         val rad = com.obdmeter.util.toRadians(angle.toDouble())
-        val pivot = if (angle == 0f && !centered) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
+        val pivot = if (centered && angle == 0f) Offset(w / 2, when (barEdge) { 1 -> h - thick / 2 - 1f; -1 -> thick / 2 + 1f; else -> h / 2 })
+            else if (angle == 0f) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
         lineLen = if (angle == 0f) w else {
             val c = abs(cos(rad)).toFloat()
             val sn = abs(sin(rad)).toFloat()
@@ -1410,9 +1415,10 @@ internal fun DrawScope.drawBar(
         // 変わり目の数値を出すときは、弧の外側に数値の分の余白を空ける
         val labelRoom = if (look.barZoneColors && look.barZoneLabels) unit * 0.09f * look.labelSize * 1.6f + max(thick * 0.25f, 3f) else 0f
         val margin = thick * 0.6f + 2f + labelRoom
-        val r = min((w - margin * 2) / bw, (h - margin * 2) / bh).coerceAtLeast(8f)
-        val cx = w / 2 - (minX + maxX) / 2 * r
-        val cy = h / 2 - (minY + maxY) / 2 * r
+        val r = if (arcAroundCenter) (min(w, h) / 2 - margin).coerceAtLeast(8f)
+            else min((w - margin * 2) / bw, (h - margin * 2) / bh).coerceAtLeast(8f)
+        val cx = if (arcAroundCenter) w / 2 else w / 2 - (minX + maxX) / 2 * r
+        val cy = if (arcAroundCenter) h / 2 else h / 2 - (minY + maxY) / 2 * r
         val rIn = r - thick / 2
         pointAt = { p, d ->
             val a = com.obdmeter.util.toRadians((start + sweep * p).toDouble())
@@ -1488,7 +1494,8 @@ internal fun DrawScope.drawBar(
     val simpleLine = !arc && segs <= 0 && taper <= 0f
     if (simpleLine) {
         val angle = look.barAngle
-        val pivot = if (angle == 0f && !centered) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
+        val pivot = if (centered && angle == 0f) Offset(w / 2, when (barEdge) { 1 -> h - thick / 2 - 1f; -1 -> thick / 2 + 1f; else -> h / 2 })
+            else if (angle == 0f) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
         val len = lineLen
         val r = CornerRadius(baseThick / 2, baseThick / 2)
         withTransform({

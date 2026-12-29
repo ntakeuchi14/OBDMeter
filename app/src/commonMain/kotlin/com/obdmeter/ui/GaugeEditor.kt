@@ -884,7 +884,7 @@ private fun AngleSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) 
         }
     }
     SliderLine("開始角度", d.startAngle, -180f..180f, "%.0f°") { v -> update { it.copy(startAngle = snap(v, 5f)) } }
-    SliderLine("終了角度", d.endAngle, -180f..360f, "%.0f°") { v -> update { it.copy(endAngle = snap(v, 5f)) } }
+    SliderLine("終了角度", d.endAngle, -180f..180f, "%.0f°") { v -> update { it.copy(endAngle = snap(v, 5f)) } }
     if (analog) {
         SwitchLine("反時計回りに進む",
             "ON にすると、開始角度から終了角度へ反時計回りに目盛りを振ります (下側の扇形で、左から右へ針が動くようにするときなど)",
@@ -1478,18 +1478,19 @@ private fun TableTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) -> U
 private fun TableGaugeSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
     Head("各行のゲージ")
     Row(Modifier.horizontalScroll(rememberScrollState())) {
-        for ((key, label) in listOf("NONE" to "なし", "BAR" to "バー", "ARC" to "半円")) {
+        for ((key, label) in listOf("NONE" to "なし", "BAR" to "バー", "ARC" to "弧 (値を囲む)")) {
             FilterChip(d.tableGauge == key, { update { it.copy(tableGauge = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
         }
     }
     if (d.tableGauge == "NONE") return
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        for ((key, label) in listOf("RIGHT" to "行の右に置く", "BACK" to "値の後ろに重ねる")) {
+    if (d.tableGauge == "BAR") Row(Modifier.horizontalScroll(rememberScrollState())) {
+        for ((key, label) in listOf("BELOW" to "値の下", "ABOVE" to "値の上")) {
             FilterChip(d.tableGaugePos == key, { update { it.copy(tableGaugePos = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
         }
-    }
-    if (d.tableGaugePos == "RIGHT") {
-        SliderLine("ゲージの幅 (行の幅に対して)", d.tableGaugeRatio * 100, 5f..80f, "%.0f%%") { v -> update { it.copy(tableGaugeRatio = snap(v, 1f) / 100f) } }
+    } else {
+        SliderLine("開始角度 (0 = 真上、時計回り)", d.startAngle, -180f..180f, "%.0f°") { v -> update { it.copy(startAngle = snap(v, 5f)) } }
+        SliderLine("終了角度", d.endAngle, -180f..180f, "%.0f°") { v -> update { it.copy(endAngle = snap(v, 5f)) } }
+        Hint("値を真ん中に、アナログメーターと同じ角度の弧で囲みます。値の枠が横長のときは、高さに合わせた円になります (行の高さ・値の幅で調整してください)。")
     }
     SliderLine("ゲージの太さ", d.tableGaugeWidth * 100, 20f..400f, "%.0f%%") { v -> update { it.copy(tableGaugeWidth = snap(v, 5f) / 100f) } }
     ColorLine("ゲージの色", d.color, GaugeColors.Accent) { c -> update { it.copy(color = c) } }

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -209,10 +208,9 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
         val unitSize = base * 0.7f * look.labelSize * look.tableUnitSize
         val inlineUnit = look.showUnit && look.tableUnitInline
         val unitW = if (look.showUnit && !inlineUnit) look.tableUnitRatio else 0f
-        // 各行の小さなゲージ (右に列を足す・値の後ろに重ねる)
+        // 各行の小さなゲージ (バーは値の下か上、半円は値をぐるっと囲む)
         val gaugeOn = look.tableGauge == "BAR" || look.tableGauge == "ARC"
-        val gaugeW = if (gaugeOn && look.tableGaugePos == "RIGHT") look.tableGaugeRatio else 0f
-        val valueW = (1f - nameW - unitW - gaugeW).coerceAtLeast(0.15f)
+        val valueW = (1f - nameW - unitW).coerceAtLeast(0.15f)
         // 行・段の位置を直接決めて置く (間をマイナスにすると、文字の上下の空きを重ねて詰められる)
         Box(Modifier.fillMaxSize()) {
             for (c in 0 until cols) {
@@ -267,7 +265,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                         contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
                                     )
                                 }
-                                if (gaugeOn && look.tableGaugePos == "BACK") TableMiniGauge(s, look, fonts, Modifier.matchParentSize())
+                                if (gaugeOn) TableMiniGauge(s, look, fonts, Modifier.matchParentSize())
                                 // 項目名を値の枠の左上に
                                 if (inlineName) Text(
                                     s.def.shortName,
@@ -318,7 +316,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                     fontSize = unitSize, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
-                            if (gaugeW > 0f) TableMiniGauge(s, look, fonts, Modifier.weight(gaugeW).fillMaxHeight().padding(start = 4.dp))
+
                         }
                     }
             }
@@ -328,7 +326,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
 
 /**
  * 値テーブルの 1 行の小さなゲージ。バーメーターのバー (色・マス・色分け・発光など同じ設定) を、
- * 横向きのバー (上下の真ん中) か、上半分の半円の弧で描く
+ * 値の下か上の横向きのバーか、値を中心にぐるっと囲む弧 (角度はアナログメーターの設定) で描く
  */
 @Composable
 private fun TableMiniGauge(s: ChartSeries, look: GaugeLook, fonts: GaugeFontSet, modifier: Modifier) {
@@ -341,14 +339,17 @@ private fun TableMiniGauge(s: ChartSeries, look: GaugeLook, fonts: GaugeFontSet,
             // 色分け・レッドゾーンは項目ごとの範囲で (メーター全体の値の範囲は使わない)
             redZone = s.def.warnAbove?.let { it..s.def.max }, barMidFrom = null,
             barArc = arc, barAngle = 0f,
-            startAngle = 180f, sweep = 180f,
-            // 太さ: バーは行の高さの 2.4 割、半円は小さい辺の 1.4 割が標準
-            arcWidth = look.tableGaugeWidth * (if (arc) 1f else 2f),
+            // 弧の角度はアナログメーターの「開始・終了角度」をそのまま使う
+            // 太さ: バーは行の高さの 1.2 割、弧は小さい辺の 0.8 割が標準
+            arcWidth = look.tableGaugeWidth * (if (arc) 0.6f else 1f),
             showValueArc = true, barZoneLabels = false,
         )
     }
     androidx.compose.foundation.Canvas(modifier) {
-        drawBar(s.def, s.value, f, warn, l, null, tm, fonts, min(size.height, size.width * 0.5f), centered = true)
+        drawBar(
+            s.def, s.value, f, warn, l, null, tm, fonts, min(size.height, size.width * 0.5f),
+            centered = true, barEdge = if (look.tableGaugePos == "ABOVE") -1 else 1, arcAroundCenter = arc,
+        )
     }
 }
 

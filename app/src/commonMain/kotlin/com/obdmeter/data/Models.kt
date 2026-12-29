@@ -632,10 +632,8 @@ data class GaugeDesign(
     val tableColGap: Float = 0f,
     /** 値テーブル: 各行に小さなゲージを付ける "NONE" / "BAR" (バー) / "ARC" (半円) */
     val tableGauge: String = "NONE",
-    /** ゲージの置き場所 "RIGHT" (行の右に列を足す) / "BACK" (値の後ろに重ねる) */
-    val tableGaugePos: String = "RIGHT",
-    /** 右に置くときのゲージの列の幅 (行の幅に対する割合) */
-    val tableGaugeRatio: Float = 0.3f,
+    /** バーの置き場所 "BELOW" (値の下) / "ABOVE" (値の上)。半円は値をぐるっと囲む */
+    val tableGaugePos: String = "BELOW",
     /** ゲージの太さ (1 = 標準) */
     val tableGaugeWidth: Float = 1f,
     // --- 折れ線グラフ ---

@@ -200,7 +200,6 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         tableColGap = tableColGap.coerceIn(-60f, 120f),
         tableGauge = tableGauge,
         tableGaugePos = tableGaugePos,
-        tableGaugeRatio = tableGaugeRatio.coerceIn(0.05f, 0.8f),
         tableGaugeWidth = tableGaugeWidth.coerceIn(0.2f, 4f),
         chartColors = chartColors.map { c -> c?.let { Color(it) } },
         showPeak = showPeak,
