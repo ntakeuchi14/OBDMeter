@@ -620,6 +620,11 @@ data class GaugeDesign(
     val tableUnitInline: Boolean = false,
     /** 値テーブルで、項目名を別の欄にせず値の枠の左上に表示する */
     val tableNameInline: Boolean = false,
+    /**
+     * 値の枠に入れた項目名の位置: "TOP_START" (左上) / "TOP" / "TOP_END" / "START" (左) / "END" / "BOTTOM_START" / "BOTTOM" / "BOTTOM_END"、
+     * 弧のゲージのときは "GAUGE_BELOW" (ゲージの中・値の下) / "GAUGE_ABOVE" (ゲージの中・値の上) も
+     */
+    val tableNamePos: String = "TOP_START",
     /** 名前・単位の文字の大きさ (倍率)。すべての表示形式で使う (名前は値テーブルの項目名にも使う) */
     val tableNameSize: Float = 1f,
     val tableUnitSize: Float = 1f,

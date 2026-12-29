@@ -1870,8 +1870,24 @@ private fun TableLayoutSettings(
     }
     SwitchLine("項目名を表示", "OFF にすると値と単位だけを並べます", d.showName) { v -> update { it.copy(showName = v) } }
     if (d.showName) {
-        SwitchLine("項目名を値の枠の左上に表示", "ON にすると項目名の欄をなくして、値の枠の左上に小さく表示します", d.tableNameInline) { v ->
+        SwitchLine("項目名を値の枠の中に表示", "ON にすると項目名の欄をなくして、値の枠の中 (下で選んだ位置) に小さく表示します", d.tableNameInline) { v ->
             update { it.copy(tableNameInline = v) }
+        }
+        if (d.tableNameInline) {
+            val opts = buildList {
+                if (d.tableGauge == "ARC") { add("GAUGE_BELOW" to "ゲージの中 (値の下)"); add("GAUGE_ABOVE" to "ゲージの中 (値の上)") }
+                addAll(listOf(
+                    "TOP_START" to "左上", "TOP" to "上", "TOP_END" to "右上",
+                    "START" to "左", "END" to "右",
+                    "BOTTOM_START" to "左下", "BOTTOM" to "下", "BOTTOM_END" to "右下",
+                ))
+            }
+            // 弧でなくなったときにゲージの中を選んでいたら左上として扱う (表示側と同じ)
+            val cur = d.tableNamePos.takeIf { p -> opts.any { it.first == p } } ?: "TOP_START"
+            Text("項目名の位置", Modifier.padding(top = 4.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                for ((key, label) in opts) FilterChip(cur == key, { update { it.copy(tableNamePos = key) } }, { Text(label) }, Modifier.padding(end = 6.dp))
+            }
         }
         if (!d.tableNameInline) {
             SliderLine("項目名の幅", d.tableNameRatio * 100, 0f..70f, "%.0f%%") { v -> update { it.copy(tableNameRatio = snap(v, 1f) / 100f) } }

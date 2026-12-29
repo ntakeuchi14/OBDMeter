@@ -202,6 +202,7 @@ data class GaugeLook(
     val tableUnitRatio: Float = 0.2f,
     val tableUnitInline: Boolean = false,
     val tableNameInline: Boolean = false,
+    val tableNamePos: String = "TOP_START",
     val tableNameSize: Float = 1f,
     val tableUnitSize: Float = 1f,
     val tableMarginBottom: Float = 0f,

@@ -274,16 +274,36 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                     )
                                 }
                                 if (gaugeOn) TableMiniGauge(s, look, fonts, Modifier.matchParentSize())
-                                // 項目名を値の枠の左上に
-                                if (inlineName) Text(
-                                    s.def.shortName,
-                                    Modifier.align(Alignment.TopStart).padding(start = 4.dp, top = 1.dp),
-                                    color = look.nameColor, fontFamily = fonts.label,
-                                    fontSize = nameSize, maxLines = 1, softWrap = false,
-                                    lineHeight = nameSize,
-                                )
-                                if (look.showValue || inlineUnit) {
-                                    Row(verticalAlignment = Alignment.Bottom) {
+                                // 項目名を値の枠の角・辺に (弧のゲージのときは、ゲージの中の値の上か下にも置ける)
+                                val namePos = look.tableNamePos
+                                val nameInGauge = inlineName && look.tableGauge == "ARC" && namePos.startsWith("GAUGE_")
+                                val inName: @Composable (Modifier) -> Unit = { m ->
+                                    Text(
+                                        s.def.shortName, m,
+                                        color = look.nameColor, fontFamily = fonts.label,
+                                        fontSize = if (nameInGauge) nameSize * arcScale.coerceAtLeast(0.4f) else nameSize,
+                                        maxLines = 1, softWrap = false,
+                                        lineHeight = if (nameInGauge) nameSize * arcScale.coerceAtLeast(0.4f) else nameSize,
+                                    )
+                                }
+                                if (inlineName && !nameInGauge) {
+                                    val al = when (namePos) {
+                                        "TOP" -> Alignment.TopCenter
+                                        "TOP_END" -> Alignment.TopEnd
+                                        "START" -> Alignment.CenterStart
+                                        "END" -> Alignment.CenterEnd
+                                        "BOTTOM_START" -> Alignment.BottomStart
+                                        "BOTTOM" -> Alignment.BottomCenter
+                                        "BOTTOM_END" -> Alignment.BottomEnd
+                                        else -> Alignment.TopStart
+                                    }
+                                    inName(Modifier.align(al).padding(horizontal = 4.dp, vertical = 1.dp))
+                                }
+                                if (look.showValue || inlineUnit || nameInGauge) androidx.compose.foundation.layout.Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    if (nameInGauge && namePos == "GAUGE_ABOVE") inName(Modifier)
+                                    if (look.showValue || inlineUnit) Row(verticalAlignment = Alignment.Bottom) {
                                         if (look.showValue) {
                                             val vColor = if (isWarn(s.def, s.value)) GaugeColors.Warn else look.valueColor
                                             // 消えている 7 セグを後ろに置き、右端をそろえる
@@ -313,6 +333,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                             fontSize = unitSize, maxLines = 1, softWrap = false,
                                         )
                                     }
+                                    if (nameInGauge && namePos == "GAUGE_BELOW") inName(Modifier)
                                 }
                             }
                             if (unitW > 0f) {

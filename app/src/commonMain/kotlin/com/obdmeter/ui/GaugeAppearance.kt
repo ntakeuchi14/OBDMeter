@@ -192,6 +192,7 @@ fun GaugeDesign.toLook(def: PidDef, style: GaugeStyle): GaugeLook {
         tableUnitRatio = tableUnitRatio.coerceIn(0f, 0.5f),
         tableUnitInline = tableUnitInline,
         tableNameInline = tableNameInline,
+        tableNamePos = tableNamePos,
         tableNameSize = tableNameSize.coerceIn(0.3f, 3f),
         tableUnitSize = tableUnitSize.coerceIn(0.3f, 3f),
         tableMarginBottom = tableMarginBottom.coerceIn(0f, 0.6f),
