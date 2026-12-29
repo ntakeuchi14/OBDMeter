@@ -367,8 +367,9 @@ private fun TableMiniGauge(s: ChartSeries, look: GaugeLook, fonts: GaugeFontSet,
     val f = animated(s.def, s.value, look.smoothing)
     val warn = isWarn(s.def, s.value)
     val arc = look.tableGauge == "ARC"
-    val l = remember(look, s.def) {
+    val l = remember(look, s.def, s.color) {
         look.copy(
+            accent = s.color ?: look.accent,
             // 色分け・レッドゾーンは項目ごとの範囲で (メーター全体の値の範囲は使わない)
             redZone = s.def.warnAbove?.let { it..s.def.max }, barMidFrom = null,
             barArc = arc, barAngle = 0f,

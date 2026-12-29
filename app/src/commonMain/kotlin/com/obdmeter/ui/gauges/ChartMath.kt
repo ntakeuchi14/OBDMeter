@@ -8,7 +8,11 @@ import kotlin.math.max
 // 折れ線グラフの計算 (描画はしない)
 
 /** グラフの項目。[right] = 右の縦軸に属する */
-class ChartSeries(val def: PidDef, val value: Double?, val right: Boolean = true)
+class ChartSeries(
+    val def: PidDef, val value: Double?, val right: Boolean = true,
+    /** 値テーブルのゲージの色 (項目ごと)。null = メーター全体の色 */
+    val color: androidx.compose.ui.graphics.Color? = null,
+)
 
 /**
  * グラフの横軸の時間。記録の無い時間 (区間の間) を [pad] の幅に詰める。

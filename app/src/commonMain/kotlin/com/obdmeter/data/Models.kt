@@ -721,6 +721,30 @@ enum class RingStyle(val label: String) {
  * ダッシュボード上のメーター 1 個。
  * 位置と大きさは [Layout.COLS] × [Layout.ROWS] のマス目単位で持つので、画面サイズや向きが変わっても崩れない。
  */
+/** 値テーブルの項目ごとの設定。null = 項目の既定のまま (色はメーター全体の「ゲージの色」) */
+@Serializable
+data class ItemOverride(
+    val min: Double? = null,
+    val max: Double? = null,
+    val useDefaultWarn: Boolean = true,
+    val warnAbove: Double? = null,
+    val warnBelow: Double? = null,
+    val decimals: Int? = null,
+    val color: Long? = null,
+) {
+    /** 範囲・警告値・桁数をこの設定で上書きした定義 */
+    fun applyTo(base: PidDef): PidDef {
+        val mn = min ?: base.min
+        val mx = (max ?: base.max).let { if (it > mn) it else base.max.coerceAtLeast(mn + 1) }
+        return base.copy(
+            min = mn, max = mx,
+            decimals = decimals ?: base.decimals,
+            warnAbove = if (useDefaultWarn) base.warnAbove else warnAbove,
+            warnBelow = if (useDefaultWarn) base.warnBelow else warnBelow,
+        )
+    }
+}
+
 @Serializable
 data class GaugeConfig(
     val pidKey: String,
@@ -759,6 +783,11 @@ data class GaugeConfig(
     val itemLabels: Map<String, String> = emptyMap(),
     /** 折れ線グラフの各項目が右の縦軸に属するか (項目キー → true = 右)。無ければ奇数番目が右、偶数番目が左 */
     val chartAxis: Map<String, Boolean> = emptyMap(),
+    /**
+     * 値テーブルの項目ごとの設定 (項目キー → 範囲・警告値・桁数・ゲージの色)。
+     * 先頭の項目の範囲・警告値・桁数は design を使い、ここでは色だけ使う
+     */
+    val itemOverrides: Map<String, ItemOverride> = emptyMap(),
 ) {
     /** 折れ線グラフの [index] 番目 (0 始まり) の項目が右の縦軸か */
     fun isRightAxis(index: Int, key: String): Boolean = chartAxis[key] ?: (index % 2 == 0)

@@ -2046,8 +2046,18 @@ private fun ItemRows(
         if (newMain == g.pidKey) { replace(g.copy(chartKeys = list.drop(1))); return }
         var labels = g.itemLabels - newMain
         d.label?.takeIf { it.isNotBlank() }?.let { labels = labels + (g.pidKey to it) }
-        val design = d.copy(label = g.itemLabels[newMain], min = null, max = null, decimals = null)
-        replace(g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels))
+        // 範囲・警告値・桁数は、先頭は design、2 番目以降は項目ごとの設定に持つので入れ替える
+        val oldMainOv = (g.itemOverrides[g.pidKey] ?: com.obdmeter.data.ItemOverride()).copy(
+            min = d.min, max = d.max, decimals = d.decimals,
+            useDefaultWarn = d.useDefaultWarn, warnAbove = d.warnAbove, warnBelow = d.warnBelow,
+        )
+        val newMainOv = g.itemOverrides[newMain] ?: com.obdmeter.data.ItemOverride()
+        val design = d.copy(
+            label = g.itemLabels[newMain], min = newMainOv.min, max = newMainOv.max, decimals = newMainOv.decimals,
+            useDefaultWarn = newMainOv.useDefaultWarn, warnAbove = newMainOv.warnAbove, warnBelow = newMainOv.warnBelow,
+        )
+        val ovs = g.itemOverrides + (g.pidKey to oldMainOv) + (newMain to newMainOv.copy(min = null, max = null, decimals = null))
+        replace(g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels, itemOverrides = ovs))
     }
     Hint("名前の欄に入力すると、表に出す項目名を変えられます (空欄で標準の名前)。")
     keys.forEachIndexed { i, key ->
@@ -2077,9 +2087,58 @@ private fun ItemRows(
                 replace(g.copy(chartKeys = g.chartKeys.toMutableList().also { it.removeAt(i - 1) }))
             }) { Text("外す") }
         }
+        if (g.style == GaugeStyle.TABLE && def != null) ItemOverrideRows(g, key, i, def, replace)
     }
     if (g.chartKeys.size < GaugeConfig.MAX_TABLE_EXTRA) {
         OutlinedButton(onClick = onAddItem) { Text("項目を追加") }
+    }
+}
+
+/**
+ * 値テーブルの項目ごとの設定 (ゲージの色・範囲・警告値・桁数)。
+ * 先頭の項目の範囲・警告値・桁数は、この下の「目盛りの範囲」「警告値」「小数点以下の桁数」で設定する
+ */
+@Composable
+private fun ItemOverrideRows(g: GaugeConfig, key: String, index: Int, def: com.obdmeter.core.PidDef, replace: (GaugeConfig) -> Unit) {
+    val ov = g.itemOverrides[key] ?: com.obdmeter.data.ItemOverride()
+    fun set(f: (com.obdmeter.data.ItemOverride) -> com.obdmeter.data.ItemOverride) =
+        replace(g.copy(itemOverrides = g.itemOverrides + (key to f(ov))))
+    var open by remember(g.id, key) { mutableStateOf(false) }
+    val summary = buildList {
+        if (ov.color != null) add("色")
+        if (index > 0 && (ov.min != null || ov.max != null)) add("範囲")
+        if (index > 0 && !ov.useDefaultWarn) add("警告値")
+        if (index > 0 && ov.decimals != null) add("桁数")
+    }
+    TextButton(onClick = { open = !open }) {
+        Text((if (open) "▼ " else "▶ ") + "この項目のゲージの色・範囲・警告値" + if (summary.isEmpty()) "" else " (${summary.joinToString("・")}を変更)")
+    }
+    if (!open) return
+    Column(Modifier.padding(start = 12.dp)) {
+        ColorLine("ゲージの色 (未設定 = 全体の「ゲージの色」)", ov.color, GaugeColors.Accent) { c -> set { it.copy(color = c) } }
+        if (index == 0) {
+            Hint("先頭の項目の範囲・警告値・桁数は、この下の「目盛りの範囲」「警告値」「小数点以下の桁数」で設定します。")
+            return@Column
+        }
+        Text("範囲 (空欄で既定値)", fontSize = 13.sp, color = GaugeColors.SubText)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("最小", ov.min, def.min, Triple(g.id, key, "min"), Modifier.weight(1f)) { v -> set { it.copy(min = v) } }
+            NumberField("最大", ov.max, def.max, Triple(g.id, key, "max"), Modifier.weight(1f)) { v -> set { it.copy(max = v) } }
+        }
+        SwitchLine("既定の警告値を使う",
+            listOfNotNull(def.warnAbove?.let { "上限 ${fmt(it)}" }, def.warnBelow?.let { "下限 ${fmt(it)}" })
+                .joinToString(" / ").ifEmpty { "警告なし" },
+            ov.useDefaultWarn) { v -> set { it.copy(useDefaultWarn = v) } }
+        if (!ov.useDefaultWarn) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField("下限", ov.warnBelow, null, Triple(g.id, key, "wb"), Modifier.weight(1f)) { v -> set { it.copy(warnBelow = v) } }
+            NumberField("上限", ov.warnAbove, null, Triple(g.id, key, "wa"), Modifier.weight(1f)) { v -> set { it.copy(warnAbove = v) } }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("小数点以下の桁数", fontSize = 13.sp, modifier = Modifier.padding(end = 6.dp))
+            listOf<Int?>(null, 0, 1, 2, 3).forEach { n ->
+                FilterChip(ov.decimals == n, { set { it.copy(decimals = n) } }, { Text(n?.toString() ?: "既定") }, Modifier.padding(end = 4.dp))
+            }
+        }
     }
 }
 
