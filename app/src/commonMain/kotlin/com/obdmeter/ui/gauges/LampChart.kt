@@ -276,14 +276,18 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                 if (gaugeOn) TableMiniGauge(s, look, fonts, Modifier.matchParentSize())
                                 // 項目名を値の枠の角・辺に (弧のゲージのときは、ゲージの中の値の上か下にも置ける)
                                 val namePos = look.tableNamePos
+                                // 弧の中に置く小さな文字 (項目名・単位) は値の文字の半分まで
+                                val arcSmall = { sz: androidx.compose.ui.unit.TextUnit ->
+                                    if (look.tableGauge == "ARC") (base * look.valueSize * arcScale * 0.45f).let { cap -> if (sz.value < cap.value) sz else cap } else sz
+                                }
                                 val nameInGauge = inlineName && look.tableGauge == "ARC" && namePos.startsWith("GAUGE_")
                                 val inName: @Composable (Modifier) -> Unit = { m ->
                                     Text(
                                         s.def.shortName, m,
                                         color = look.nameColor, fontFamily = fonts.label,
-                                        fontSize = if (nameInGauge) nameSize * arcScale.coerceAtLeast(0.4f) else nameSize,
+                                        fontSize = if (nameInGauge) arcSmall(nameSize) else nameSize,
                                         maxLines = 1, softWrap = false,
-                                        lineHeight = if (nameInGauge) nameSize * arcScale.coerceAtLeast(0.4f) else nameSize,
+                                        lineHeight = if (nameInGauge) arcSmall(nameSize) else nameSize,
                                     )
                                 }
                                 if (inlineName && !nameInGauge) {
@@ -330,7 +334,7 @@ internal fun TableGauge(series: List<ChartSeries>, look: GaugeLook, fonts: Gauge
                                             " " + s.def.unitText,
                                             Modifier.padding(bottom = 1.dp),
                                             color = look.unitColor, fontFamily = fonts.label,
-                                            fontSize = unitSize, maxLines = 1, softWrap = false,
+                                            fontSize = arcSmall(unitSize), maxLines = 1, softWrap = false,
                                         )
                                     }
                                     if (nameInGauge && namePos == "GAUGE_BELOW") inName(Modifier)
