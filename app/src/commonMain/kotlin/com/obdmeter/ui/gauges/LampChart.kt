@@ -342,8 +342,8 @@ private fun TableMiniGauge(s: ChartSeries, look: GaugeLook, fonts: GaugeFontSet,
             redZone = s.def.warnAbove?.let { it..s.def.max }, barMidFrom = null,
             barArc = arc, barAngle = 0f,
             startAngle = 180f, sweep = 180f,
-            // 太さ: バーは行の高さの 3 割、半円は小さい辺の 1.4 割が標準
-            arcWidth = look.tableGaugeWidth * (if (arc) 1f else 2.5f),
+            // 太さ: バーは行の高さの 2.4 割、半円は小さい辺の 1.4 割が標準
+            arcWidth = look.tableGaugeWidth * (if (arc) 1f else 2f),
             showValueArc = true, barZoneLabels = false,
         )
     }

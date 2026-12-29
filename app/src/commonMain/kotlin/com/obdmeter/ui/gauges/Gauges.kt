@@ -1488,7 +1488,7 @@ internal fun DrawScope.drawBar(
     val simpleLine = !arc && segs <= 0 && taper <= 0f
     if (simpleLine) {
         val angle = look.barAngle
-        val pivot = if (angle == 0f) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
+        val pivot = if (angle == 0f && !centered) Offset(w / 2, h - thick / 2 - h * 0.08f) else Offset(w / 2, h / 2)
         val len = lineLen
         val r = CornerRadius(baseThick / 2, baseThick / 2)
         withTransform({
