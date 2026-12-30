@@ -176,6 +176,16 @@ data class GaugeLook(
     val panelStyle: com.obdmeter.data.PanelStyle = com.obdmeter.data.PanelStyle.FLAT,
     val panelDepth: Float = 0.6f,
     val panelGloss: Boolean = false,
+    val valueBgColor: Color? = null,
+    val valueBgW: Float = 0.5f,
+    val valueBgH: Float = 0.2f,
+    val valueBgX: Float = 0f,
+    val valueBgY: Float = 0f,
+    val valueBgCorner: Float = 0.16f,
+    val valueBgPanelStyle: com.obdmeter.data.PanelStyle = com.obdmeter.data.PanelStyle.FLAT,
+    val valueBgPanelDepth: Float = 0.6f,
+    val valueBgGloss: Boolean = false,
+    val valueBgRecess: Float = 0f,
     val needleShadow: Boolean = false,
     val objectShadow: Boolean = false,
     val shadowStrength: Float = 1f,
@@ -1139,6 +1149,17 @@ fun AnalogGauge(
         }
         val valueY = center.y + textR * look.valuePosition
         val valueX = center.x + textR * look.valueOffsetX
+        // 数値の後ろの背景 (デジタルメーターと同じ背景色・立体感・くぼみ)
+        look.valueBgColor?.let { bg ->
+            val sz = Size(d * look.valueBgW, d * look.valueBgH)
+            val rect = androidx.compose.ui.geometry.Rect(
+                Offset(valueX + d * look.valueBgX - sz.width / 2, valueY + d * look.valueBgY - sz.height / 2), sz)
+            val corner = min(sz.width, sz.height) * look.valueBgCorner
+            drawRoundRect(bg, rect.topLeft, sz, CornerRadius(corner, corner))
+            val path = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(rect, CornerRadius(corner, corner))) }
+            drawPanel(path, rect, look.valueBgPanelStyle, look.valueBgPanelDepth, look.valueBgGloss)
+            if (look.valueBgRecess > 0f) drawRecessRect(rect, corner, look.valueBgRecess)
+        }
         if (look.showValue) {
             val valueText = if (unsupported) "非対応" else look.formatValue(def, value)
             val vColor = if (warn) GaugeColors.Warn else look.valueColor

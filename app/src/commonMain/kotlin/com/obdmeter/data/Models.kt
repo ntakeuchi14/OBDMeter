@@ -507,6 +507,22 @@ data class GaugeDesign(
     val faceScale: Float = 1f,
     /** アナログ: 背景色の中心に空ける穴の大きさ (背景色の半径に対する比率、0 = 穴なし) */
     val faceHole: Float = 0f,
+    /** アナログ: 数値の後ろの背景 (デジタルメーターのような表示窓) の色。null = なし */
+    val valueBgColor: Long? = null,
+    /** 数値の背景の幅・高さ (メーターの直径に対する比率) */
+    val valueBgW: Float = 0.5f,
+    val valueBgH: Float = 0.2f,
+    /** 数値の背景の位置のずれ (メーターの直径に対する比率。0 = 数値の真ん中) */
+    val valueBgX: Float = 0f,
+    val valueBgY: Float = 0f,
+    /** 数値の背景の角の丸み (短い辺に対する比率) */
+    val valueBgCorner: Float = 0.16f,
+    /** 数値の背景の立体感 (デジタルの背景色と同じ) */
+    val valueBgPanelStyle: PanelStyle = PanelStyle.FLAT,
+    val valueBgPanelDepth: Float = 0.6f,
+    val valueBgGloss: Boolean = false,
+    /** 数値の背景のくぼみ (デジタルのくぼみと同じ。0 = なし) */
+    val valueBgRecess: Float = 0f,
     /** 折れ線メーターの角 (始点から順に)。null = 「BMW 風 (左)」 */
     val polyPoints: List<PolyPoint>? = null,
     /** 折れ線メーター: 角の丸め (メーターの短い方の辺に対する比率) */
@@ -863,6 +879,7 @@ fun GaugeDesign.withColorsFrom(o: GaugeDesign): GaugeDesign = copy(
     peakPopColor = o.peakPopColor, peakPopBgColor = o.peakPopBgColor,
     tapPopColor = o.tapPopColor, tapPopBgColor = o.tapPopBgColor,
     valueColor = o.valueColor, nameColor = o.nameColor, unitColor = o.unitColor, faceColor = o.faceColor,
+    valueBgColor = o.valueBgColor,
     barOffColor = o.barOffColor, barZoneColors = o.barZoneColors, barMidColor = o.barMidColor,
     trackColor = o.trackColor, arcTipColor = o.arcTipColor,
     clockHour = clockHour.copy(color = o.clockHour.color), clockMinute = clockMinute.copy(color = o.clockMinute.color),
