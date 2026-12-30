@@ -1068,30 +1068,30 @@ private fun FaceSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -
 @Composable
 private fun ValueBgSection(d: GaugeDesign, update: ((GaugeDesign) -> GaugeDesign) -> Unit) {
     Head("数値の背景")
-    ColorLine("数値の背景色 (既定 = なし)", d.valueBgColor, Color.Transparent) { c -> update { it.copy(valueBgColor = c) } }
-    if (d.valueBgColor == null) {
+    ColorLine("数値の背景色 (既定 = なし)", d.valueBg.color, Color.Transparent) { c -> update { it.copy(valueBg = it.valueBg.copy(color = c)) } }
+    if (d.valueBg.color == null) {
         Hint("色を選ぶと、数値の後ろにデジタルメーターのような表示窓を描きます。")
         return
     }
-    SliderLine("背景の幅 (メーターの直径に対して)", d.valueBgW * 100, 5f..150f, "%.0f%%") { v -> update { it.copy(valueBgW = snap(v, 1f) / 100f) } }
-    SliderLine("背景の高さ", d.valueBgH * 100, 3f..150f, "%.0f%%") { v -> update { it.copy(valueBgH = snap(v, 1f) / 100f) } }
-    SliderLine("横の位置 (0 = 数値の真ん中)", d.valueBgX * 100, -50f..50f, "%.0f%%") { v -> update { it.copy(valueBgX = snap(v, 1f) / 100f) } }
-    SliderLine("縦の位置 (0 = 数値の真ん中)", d.valueBgY * 100, -50f..50f, "%.0f%%") { v -> update { it.copy(valueBgY = snap(v, 1f) / 100f) } }
-    SliderLine("角の丸み (短い辺に対して)", d.valueBgCorner * 100, 0f..50f, "%.0f%%") { v -> update { it.copy(valueBgCorner = snap(v, 1f) / 100f) } }
+    SliderLine("背景の幅 (メーターの直径に対して)", d.valueBg.w * 100, 5f..150f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(w = snap(v, 1f) / 100f)) } }
+    SliderLine("背景の高さ", d.valueBg.h * 100, 3f..150f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(h = snap(v, 1f) / 100f)) } }
+    SliderLine("横の位置 (0 = 数値の真ん中)", d.valueBg.x * 100, -50f..50f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(x = snap(v, 1f) / 100f)) } }
+    SliderLine("縦の位置 (0 = 数値の真ん中)", d.valueBg.y * 100, -50f..50f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(y = snap(v, 1f) / 100f)) } }
+    SliderLine("角の丸み (短い辺に対して)", d.valueBg.corner * 100, 0f..50f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(corner = snap(v, 1f) / 100f)) } }
     Text("背景の立体感", fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         com.obdmeter.data.PanelStyle.entries.forEach { p ->
-            FilterChip(d.valueBgPanelStyle == p, { update { it.copy(valueBgPanelStyle = p) } }, { Text(p.label) }, Modifier.padding(end = 6.dp))
+            FilterChip(d.valueBg.panelStyle == p, { update { it.copy(valueBg = it.valueBg.copy(panelStyle = p)) } }, { Text(p.label) }, Modifier.padding(end = 6.dp))
         }
     }
-    if (d.valueBgPanelStyle != com.obdmeter.data.PanelStyle.FLAT) {
-        SliderLine("立体感の強さ", d.valueBgPanelDepth * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(valueBgPanelDepth = snap(v, 5f) / 100f) } }
+    if (d.valueBg.panelStyle != com.obdmeter.data.PanelStyle.FLAT) {
+        SliderLine("立体感の強さ", d.valueBg.panelDepth * 100, 0f..100f, "%.0f%%") { v -> update { it.copy(valueBg = it.valueBg.copy(panelDepth = snap(v, 5f) / 100f)) } }
     }
-    SwitchLine("ガラスの映り込み", "上半分をうっすら明るくして、表示部にガラスがはまっているように見せます", d.valueBgGloss) { v ->
-        update { it.copy(valueBgGloss = v) }
+    SwitchLine("ガラスの映り込み", "上半分をうっすら明るくして、表示部にガラスがはまっているように見せます", d.valueBg.gloss) { v ->
+        update { it.copy(valueBg = it.valueBg.copy(gloss = v)) }
     }
-    SliderLine("背景からのくぼみ (0 = なし)", d.valueBgRecess * 100, 0f..100f, "%.0f%%") { v ->
-        update { it.copy(valueBgRecess = snap(v, 5f) / 100f) }
+    SliderLine("背景からのくぼみ (0 = なし)", d.valueBg.recess * 100, 0f..100f, "%.0f%%") { v ->
+        update { it.copy(valueBg = it.valueBg.copy(recess = snap(v, 5f) / 100f)) }
     }
     Hint("立体感・ガラス・くぼみは、デジタルメーターの背景色と同じ描き方です。発光の ON / OFF で色を分けているときは、背景色も分けて設定できます。")
 }
