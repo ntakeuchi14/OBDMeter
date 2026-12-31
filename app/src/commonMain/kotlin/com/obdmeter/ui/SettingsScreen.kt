@@ -2,7 +2,6 @@ package com.obdmeter.ui
 
 import com.obdmeter.util.format
 
-import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
@@ -64,7 +63,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit, onOpenCustomPids: () -
     Column(Modifier.fillMaxSize()) {
         TopBar("設定", onBack)
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+            Modifier.fillMaxSize().let { m -> val sc = rememberScrollState(); m.guardTapsWhileScrolling(sc).verticalScroll(sc) }.padding(horizontal = 16.dp)
         ) {
             if (!isWebApp && connection !is ConnectionState.Disconnected) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -558,7 +557,7 @@ private fun ConnectionTestSection(vm: MainViewModel) {
             text = {
                 val scroll = rememberScrollState()
                 LaunchedEffect(list.size) { scroll.animateScrollTo(scroll.maxValue) }
-                Column(Modifier.heightIn(max = 460.dp).verticalScroll(scroll)) {
+                Column(Modifier.heightIn(max = 460.dp).guardTapsWhileScrolling(scroll).verticalScroll(scroll)) {
                     list.forEach { l ->
                         Text(
                             l, fontFamily = FontFamily.Monospace, fontSize = 11.sp,

@@ -216,7 +216,7 @@ private fun CustomPidEditor(
 
     Column(Modifier.fillMaxSize()) {
         TopBar(if (isNew) "カスタム PID を追加" else "カスタム PID を編集", onCancel)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        Column(Modifier.weight(1f).let { m -> val sc = rememberScrollState(); m.guardTapsWhileScrolling(sc).verticalScroll(sc) }.padding(horizontal = 16.dp)) {
             Section("名前")
             Field("名前 (例: 油温 DME)", name, { name = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

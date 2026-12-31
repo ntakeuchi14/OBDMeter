@@ -51,7 +51,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -259,7 +258,8 @@ fun GaugeSettingsDialog(
                                 Tab(selected = currentTab == t, onClick = { tab = t }, text = { Text(t.label) })
                             }
                         }
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                        val editScroll = rememberScrollState()
+                        Column(Modifier.weight(1f).guardTapsWhileScrolling(editScroll).verticalScroll(editScroll).padding(horizontal = 16.dp)) {
                             when (currentTab) {
                                 EditorTab.ITEM, EditorTab.ITEM_AXIS -> ItemTab(shown, catalog, ::update, ::setConfig, { showPicker = true },
                                     { showFallbackPicker = true }, { showChartPicker = true }, { showCapturePicker = true })
@@ -2465,7 +2465,8 @@ private fun FontPickerDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
+            val dlgScroll = rememberScrollState()
+            Column(Modifier.guardTapsWhileScrolling(dlgScroll).verticalScroll(dlgScroll)) {
                 FontRow("既定", null, selected == null, sample = "0123 回転数") { onPick(null) }
                 fonts.forEach { f ->
                     val family = rememberFontFamily(f)
@@ -2588,7 +2589,8 @@ internal fun PageBackgroundDialog(
                     }
                 }
                 val settings: @Composable (Modifier) -> Unit = { m ->
-                    Column(m.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                    val sideScroll = rememberScrollState()
+                    Column(m.guardTapsWhileScrolling(sideScroll).verticalScroll(sideScroll).padding(horizontal = 16.dp)) {
                         Hint("ページのいちばん後ろに、下から 色 → 柄 → 画像 の順に重ねます。メーターは必ずこの上に表示されます。")
 
                         Head("色")
