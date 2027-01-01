@@ -419,7 +419,7 @@ internal fun ChartGauge(
     var span by remember(look.chartSpanMs) { mutableLongStateOf(look.chartSpanMs) }
     // 記録の読み直しは、記録が増えても一定の間隔まで (グラフが多いときに読み直しが続かないように)
     var revision by remember { mutableLongStateOf(0L) }
-    val refreshMs = (span / 300).coerceIn(2_000L, 60_000L)
+    val refreshMs = (span / 300).coerceIn(1_000L, 60_000L)  // 1 分表示でも 1 秒ごとに描き直す
     LaunchedEffect(history, refreshMs) {
         history?.revision?.collect { r -> revision = r; delay(refreshMs) }
     }

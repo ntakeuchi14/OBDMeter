@@ -1554,7 +1554,7 @@ private fun ChartViewTab(g: GaugeConfig, update: ((GaugeDesign) -> GaugeDesign) 
     Head("1 画面に表示する期間")
     Row(Modifier.horizontalScroll(rememberScrollState())) {
         listOf(
-            600 to "10分", 1800 to "30分", 3600 to "1時間", 10800 to "3時間", 21600 to "6時間", 43200 to "12時間",
+            60 to "1分", 180 to "3分", 300 to "5分", 600 to "10分", 1800 to "30分", 3600 to "1時間", 10800 to "3時間", 21600 to "6時間", 43200 to "12時間",
             86400 to "1日", 259200 to "3日", 604800 to "1週間", 2592000 to "1か月",
         ).forEach { (sec, label) ->
             FilterChip(d.chartSpanSec == sec, { update { it.copy(chartSpanSec = sec) } }, { Text(label) },
