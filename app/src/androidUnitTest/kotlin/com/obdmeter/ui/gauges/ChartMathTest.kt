@@ -51,9 +51,22 @@ class ChartMathTest {
             ChartSeries(def("b", -10.0, 50.0), null, right = true),
             ChartSeries(def("c", 10.0, 20.0), null, right = false),
         ))
-        assertEquals(-10.0 to 100.0, a.right)
-        assertEquals(10.0 to 20.0, a.left)
-        assertNull(ChartAxes.of(listOf(ChartSeries(def("a", 0.0, 1.0), null))).left)
+        assertEquals(-10.0 to 100.0, a.ranges[1])
+        assertEquals(10.0 to 20.0, a.ranges[2])
+        assertNull(ChartAxes.of(listOf(ChartSeries(def("a", 0.0, 1.0), null))).ranges[2])
+    }
+
+    @Test
+    fun axesAlternateSidesAndPackOutward() {
+        val a = ChartAxes.of(listOf(
+            ChartSeries(def("a", 0.0, 1.0), null, axis = 1),
+            ChartSeries(def("b", 0.0, 2.0), null, axis = 5),
+            ChartSeries(def("c", 0.0, 3.0), null, axis = 4),
+        ))
+        assertEquals(listOf(1, 5), a.rightAxes)
+        assertEquals(listOf(4), a.leftAxes)
+        assertEquals(1, a.slot(5)) // 右の 3 は空なので詰めて 2 本目
+        assertEquals(0, a.slot(4))
     }
 
     @Test
