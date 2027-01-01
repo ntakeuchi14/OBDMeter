@@ -518,9 +518,11 @@ fun GaugeCard(
     }
     var popVisible by remember { mutableStateOf(false) }
     val popFonts = rememberGaugeFonts(look)
-    // ページを切り替えたら (メーターが消えたら) 画面いっぱいの表示も消す
-    androidx.compose.runtime.DisposableEffect(peakKey) { onDispose { PeakPop.hide(peakKey) } }
-    if (popWanted && peak != null) {
+    // ページを切り替えたら (メーターが消えたら・見えないページになったら) 画面いっぱいの表示も消す
+    val pageActive = LocalPageActive.current
+    androidx.compose.runtime.DisposableEffect(peakKey, pageActive) { onDispose { PeakPop.hide(peakKey) } }
+    // 見えていないページ (前もって組み立てたとなりのページなど) のメーターは大きく出さない
+    if (popWanted && peak != null && pageActive) {
         val at = peakAt[0]
         androidx.compose.runtime.LaunchedEffect(at) {
             val screen = look.peakPop == "SCREEN" && peakKey != null

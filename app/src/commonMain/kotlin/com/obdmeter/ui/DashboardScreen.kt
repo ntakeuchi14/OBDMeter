@@ -289,6 +289,10 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
         Box(modifier) {
         HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !editing) { page ->
             shown.getOrNull(page)?.let { d ->
+                // 今表示しているページだけ、画面いっぱいの最大値を出せる (前もって組み立てたとなりのページは出さない)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    com.obdmeter.ui.gauges.LocalPageActive provides (page == pager.settledPage),
+                ) {
                 DashboardCanvas(
                     dashboard = d,
                     onToggleGlow = { vm.togglePageGlow(d.id) },
@@ -324,6 +328,7 @@ fun DashboardScreen(vm: MainViewModel, onNavigate: (Screen) -> Unit, onCreateCus
                     onFocus = { g -> if (!selecting) focusId = g.id },
                     editHidden = if (editing) editHidden else emptySet(),
                 )
+                }
             }
         }
         // 最大値を更新したあと、画面いっぱいに大きく (編集中は出さない)

@@ -75,6 +75,13 @@ object TapPop {
     fun request(key: String) { requests[key] = com.obdmeter.util.nowMs() }
 }
 
+/**
+ * このメーターが今表示しているページにあるか。
+ * ページ送り (HorizontalPager) は、となりのページを前もって組み立てたり、しばらく残したりするので、
+ * 見えていないページのメーターが画面いっぱいの最大値を出さないようにする
+ */
+val LocalPageActive = androidx.compose.runtime.compositionLocalOf { true }
+
 /** 画面いっぱいの最大値 (ダッシュボードの一番手前に置く。タッチは受け取らない) */
 @Composable
 fun PeakPopOverlay(modifier: Modifier) {
