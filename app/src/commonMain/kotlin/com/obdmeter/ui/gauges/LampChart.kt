@@ -416,7 +416,7 @@ internal fun ChartGauge(
     val tm = rememberTextMeasurer()
     // 現在値が変わるたびにグラフ全体を描き直さないよう、描画に使うものは中身が同じ間は同じものを使う
     @Suppress("NAME_SHADOWING") val look = remember(look) { look }
-    val plotSeries = remember(series.map { it.def to it.right }) { series.map { ChartSeries(it.def, null, it.right) } }
+    val plotSeries = remember(series.map { Triple(it.def, it.right, it.axis) }) { series.map { ChartSeries(it.def, null, it.right, axis = it.axis) } }
     val keys = remember(plotSeries) { plotSeries.map { it.def.key } }
     var span by remember(look.chartSpanMs) { mutableLongStateOf(look.chartSpanMs) }
     // 記録の読み直しは、記録が増えても一定の間隔まで (グラフが多いときに読み直しが続かないように)
@@ -559,8 +559,8 @@ internal fun ChartGauge(
                             detectTapGestures(
                                 // タップした位置の時刻の値を凡例に出す
                                 onTap = { p ->
-                                    val padL = if (axes.left != null) axisW.toPx() else 0f
-                                    val padR = if (axes.right != null) axisW.toPx() else 0f
+                                    val padL = axisW.toPx() * axes.leftAxes.size
+                                    val padR = axisW.toPx() * axes.rightAxes.size
                                     val pw = size.width - padL - padR
                                     if (pw > 0) {
                                         val ec = axis.toC(endAt ?: com.obdmeter.util.nowMs())
@@ -578,13 +578,13 @@ internal fun ChartGauge(
                 val labelH = tm.measure("00:00", labelStyle).size.height.toFloat()
                 val plotH = size.height - labelH - 2f
                 val w = size.width
-                val padL = if (axes.left != null) axisW.toPx() else 0f
-                val padR = if (axes.right != null) axisW.toPx() else 0f
+                val padL = axisW.toPx() * axes.leftAxes.size
+                val padR = axisW.toPx() * axes.rightAxes.size
                 val pw = w - padL - padR
                 if (plotH <= 4f || pw <= 4f) return@Canvas
                 fun xAt(t: Long) = padL + (axis.toC(t) - cStart).toFloat() / span * pw
-                fun yAt(right: Boolean, v: Double): Float {
-                    val (lo, hi) = (if (right) axes.right else axes.left) ?: (0.0 to 1.0)
+                fun yAt(axisNo: Int, v: Double): Float {
+                    val (lo, hi) = axes.ranges[axisNo] ?: (0.0 to 1.0)
                     val range = (hi - lo).takeIf { it > 0 } ?: 1.0
                     return plotH - ((v - lo) / range).toFloat().coerceIn(-0.02f, 1.02f) * plotH
                 }
@@ -594,10 +594,12 @@ internal fun ChartGauge(
                     val y = plotH * i / 4f
                     drawLine(GaugeColors.Track.copy(alpha = if (i == 0 || i == 4) 0.9f else 0.5f), Offset(padL, y), Offset(padL + pw, y), 1f)
                 }
-                // 左右の縦軸の目盛り (その軸の項目が 1 つならその項目の色)
-                fun drawAxis(range: Pair<Double, Double>?, right: Boolean) {
-                    val (lo, hi) = range ?: return
-                    val members = plotSeries.indices.filter { plotSeries[it].right == right }
+                // 縦軸の目盛り (軸は左右に交互に、番号が大きいほど外側。その軸の項目が 1 つならその項目の色)
+                fun drawAxis(no: Int) {
+                    val (lo, hi) = axes.ranges[no] ?: return
+                    val right = no % 2 == 1
+                    val slotOff = axes.slot(no) * axisW.toPx()
+                    val members = plotSeries.indices.filter { plotSeries[it].axis == no }
                     val color = if (members.size == 1) chartColor(look, members[0]) else GaugeColors.SubText
                     val st = labelStyle.copy(color = color)
                     val step = (hi - lo) / 4
@@ -606,12 +608,11 @@ internal fun ChartGauge(
                         val v = hi - step * i
                         val lay = tm.measure("%.${dec}f".format(v), st)
                         val y = (plotH * i / 4f - lay.size.height / 2f).coerceIn(0f, max(0f, plotH - lay.size.height))
-                        val x = if (right) padL + pw + 3f else (padL - 3f - lay.size.width).coerceAtLeast(0f)
+                        val x = if (right) padL + pw + 3f + slotOff else (padL - 3f - lay.size.width - slotOff).coerceAtLeast(0f)
                         drawTextHit(lay, topLeft = Offset(x, y))
                     }
                 }
-                drawAxis(axes.left, false)
-                drawAxis(axes.right, true)
+                axes.ranges.keys.forEach { drawAxis(it) }
                 // 時刻の目盛り
                 val step = timeStep(span)
                 val fmt = com.obdmeter.util.DateFmt(if (step >= 21_600_000L) "M/d HH:mm" else "HH:mm")
@@ -651,7 +652,7 @@ internal fun ChartGauge(
                     any = true
                     val color = chartColor(look, i)
                     fun x(p: Sample) = xAt(p.t)
-                    fun y(p: Sample) = yAt(s.right, p.v.toDouble())
+                    fun y(p: Sample) = yAt(s.axis, p.v.toDouble())
                     val path = Path()
                     pts.forEachIndexed { idx, p ->
                         if (idx == 0) path.moveTo(x(p), y(p))
@@ -683,7 +684,7 @@ internal fun ChartGauge(
                         drawLine(GaugeColors.Accent, Offset(cx, 0f), Offset(cx, plotH), 1.5.dp.toPx())
                         plotSeries.forEachIndexed { i, s ->
                             val v = cursorValues[s.def.key] ?: return@forEachIndexed
-                            val cy = yAt(s.right, v)
+                            val cy = yAt(s.axis, v)
                             drawCircle(chartColor(look, i), 4.dp.toPx(), Offset(cx, cy))
                             drawCircle(GaugeColors.Text, 4.dp.toPx(), Offset(cx, cy), style = Stroke(1.dp.toPx()))
                         }
@@ -695,8 +696,8 @@ internal fun ChartGauge(
             }
             // グラフ内に置く凡例 (縦軸の目盛りと時刻の文字にかからない位置)
             if (legendPos.inside) {
-                val padL = if (axes.left != null) axisW else 0.dp
-                val padR = if (axes.right != null) axisW else 0.dp
+                val padL = axisW * axes.leftAxes.size
+                val padR = axisW * axes.rightAxes.size
                 val top = legendPos == com.obdmeter.data.LegendPosition.INSIDE_TOP_LEFT ||
                     legendPos == com.obdmeter.data.LegendPosition.INSIDE_TOP_RIGHT
                 val left = legendPos == com.obdmeter.data.LegendPosition.INSIDE_TOP_LEFT ||

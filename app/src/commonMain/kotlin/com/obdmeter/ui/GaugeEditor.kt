@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -2076,10 +2077,10 @@ private fun GaugeConfig.withItemMoved(from: Int, to: Int): GaugeConfig {
     val newMain = list[0]
     // 先頭 (表示する項目) が変わったら、その項目用の範囲の上書きは外す。表示名は項目について移す
     // 縦軸は今の左右を項目ごとに決めておき、線の色は番号について並べ替える
-    val axis = g.chartAxis + keys.withIndex().associate { (idx, key) -> key to g.isRightAxis(idx, key) }
+    val axisNos = g.chartAxisNo + keys.withIndex().associate { (idx, key) -> key to g.axisNo(idx, key) }
     val colors = keys.indices.map { d.chartColors.getOrNull(it) }.toMutableList().also { val c = it.removeAt(from); it.add(to, c) }
         .let { l -> l.dropLastWhile { it == null } }
-    if (newMain == g.pidKey) return g.copy(chartKeys = list.drop(1), chartAxis = axis, design = d.copy(chartColors = colors))
+    if (newMain == g.pidKey) return g.copy(chartKeys = list.drop(1), chartAxisNo = axisNos, design = d.copy(chartColors = colors))
     var labels = g.itemLabels - newMain
     d.label?.takeIf { it.isNotBlank() }?.let { labels = labels + (g.pidKey to it) }
     // 範囲・警告値・桁数は、先頭は design、2 番目以降は項目ごとの設定に持つので入れ替える
@@ -2094,7 +2095,7 @@ private fun GaugeConfig.withItemMoved(from: Int, to: Int): GaugeConfig {
         useDefaultWarn = newMainOv.useDefaultWarn, warnAbove = newMainOv.warnAbove, warnBelow = newMainOv.warnBelow,
     )
     val ovs = g.itemOverrides + (g.pidKey to oldMainOv) + (newMain to newMainOv.copy(min = null, max = null, decimals = null))
-    return g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels, itemOverrides = ovs, chartAxis = axis)
+    return g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels, itemOverrides = ovs, chartAxisNo = axisNos)
 }
 
 @Composable
@@ -2191,6 +2192,9 @@ private fun ItemOverrideRows(g: GaugeConfig, key: String, index: Int, def: com.o
     }
 }
 
+/** 縦軸の番号の表示 (1 = 右1、2 = 左1、3 = 右2 …) */
+private fun axisLabel(no: Int): String = (if (no % 2 == 1) "右" else "左") + ((no + 1) / 2)
+
 /** 折れ線グラフの項目・縦軸・線の色 */
 @Composable
 private fun ChartItems(
@@ -2203,7 +2207,7 @@ private fun ChartItems(
     val d = g.design
     val look = g.look(catalog.get(g.pidKey) ?: return)
     Head("グラフに表示する項目と縦軸")
-    Hint("先頭は「表示する項目」です。▲▼ で並びを変えられます (線の色・縦軸は項目について移ります)。縦軸は左右 2 つあり、項目ごとにどちらの軸に属するか選べます (既定は奇数番目が右、偶数番目が左)。各軸の範囲は、属する項目の目盛りの範囲 (最小〜最大) をまとめたものです。")
+    Hint("先頭は「表示する項目」です。▲▼ で並びを変えられます (線の色・縦軸は項目について移ります)。縦軸は ◀▶ で 右1 → 左1 → 右2 → 左2 … と選べます (左右に交互に増え、番号が大きいほど外側。既定は奇数番目が右1、偶数番目が左1)。同じ軸の項目は、目盛りの範囲 (最小〜最大) をまとめた 1 本の軸を共有します。")
     g.chartAllKeys.forEachIndexed { i, key ->
         val def = catalog.get(key)
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2214,10 +2218,14 @@ private fun ChartItems(
                 if (def != null) Text("${def.unit}  範囲 ${fmt(def.min)}〜${fmt(def.max)}", color = GaugeColors.SubText, fontSize = 12.sp)
             }
             // 左右どちらの縦軸か
-            val right = g.isRightAxis(i, key)
-            FilterChip(!right, { replace(g.copy(chartAxis = g.chartAxis + (key to false))) }, { Text("左") },
-                Modifier.padding(end = 4.dp))
-            FilterChip(right, { replace(g.copy(chartAxis = g.chartAxis + (key to true))) }, { Text("右") })
+            // 縦軸: 右1 → 左1 → 右2 → 左2 … (番号が大きいほど外側)
+            val no = g.axisNo(i, key)
+            fun setNo(n: Int) = replace(g.copy(chartAxisNo = g.chartAxisNo + (key to n.coerceIn(1, 12))))
+            TextButton(onClick = { setNo(no - 1) }, enabled = no > 1,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("◀") }
+            Text(axisLabel(no), fontSize = 14.sp, modifier = Modifier.widthIn(min = 30.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton(onClick = { setNo(no + 1) }, enabled = no < 12,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp)) { Text("▶") }
             // 並び替え (先頭 = 表示する項目も入れ替えられる)
             TextButton(onClick = { replace(g.withItemMoved(i, i - 1)) }, enabled = i > 0,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("▲") }

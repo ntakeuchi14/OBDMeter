@@ -12,6 +12,8 @@ class ChartSeries(
     val def: PidDef, val value: Double?, val right: Boolean = true,
     /** 値テーブルのゲージの色 (項目ごと)。null = メーター全体の色 */
     val color: androidx.compose.ui.graphics.Color? = null,
+    /** 折れ線グラフの縦軸の番号 (1 始まり、奇数 = 右・偶数 = 左) */
+    val axis: Int = if (right) 1 else 2,
 )
 
 /**
@@ -61,15 +63,20 @@ internal class TimeAxis(val segs: List<Pair<Long, Long>>, val pad: Long) {
         }
 }
 
-/** 左右の縦軸の範囲 (null = その軸に項目が無い) */
-internal class ChartAxes(val left: Pair<Double, Double>?, val right: Pair<Double, Double>?) {
+/**
+ * 縦軸 (番号ごと) の範囲。番号は 1 始まりで、奇数 = 右・偶数 = 左、番号が大きいほど外側。
+ * [rightAxes] / [leftAxes] は項目のある軸だけを内側から順に並べたもの (その順で詰めて置く)
+ */
+internal class ChartAxes(val ranges: Map<Int, Pair<Double, Double>>) {
+    val rightAxes: List<Int> = ranges.keys.filter { it % 2 == 1 }.sorted()
+    val leftAxes: List<Int> = ranges.keys.filter { it % 2 == 0 }.sorted()
+    /** その軸が、同じ側の内側から何本目か (0 始まり) */
+    fun slot(no: Int): Int = (if (no % 2 == 1) rightAxes else leftAxes).indexOf(no).coerceAtLeast(0)
+
     companion object {
-        /** 項目の並びから、左右それぞれ属する項目の 最小の最小〜最大の最大 を求める */
-        fun of(series: List<ChartSeries>): ChartAxes {
-            fun range(list: List<ChartSeries>) =
-                if (list.isEmpty()) null else list.minOf { it.def.min } to list.maxOf { it.def.max }
-            return ChartAxes(range(series.filter { !it.right }), range(series.filter { it.right }))
-        }
+        /** 項目の並びから、軸ごとに属する項目の 最小の最小〜最大の最大 を求める */
+        fun of(series: List<ChartSeries>): ChartAxes =
+            ChartAxes(series.groupBy { it.axis }.mapValues { (_, l) -> l.minOf { it.def.min } to l.maxOf { it.def.max } })
     }
 }
 

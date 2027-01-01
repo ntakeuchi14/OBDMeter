@@ -807,20 +807,29 @@ data class GaugeConfig(
     /** 折れ線グラフの各項目が右の縦軸に属するか (項目キー → true = 右)。無ければ奇数番目が右、偶数番目が左 */
     val chartAxis: Map<String, Boolean> = emptyMap(),
     /**
+     * 折れ線グラフの項目ごとの縦軸の番号 (1 始まり)。奇数 = 右、偶数 = 左で、番号が大きいほど外側
+     * (1 = 右の内側、2 = 左の内側、3 = 右の 2 本目、4 = 左の 2 本目 …)。無ければ [chartAxis] (右 = 1、左 = 2)
+     */
+    val chartAxisNo: Map<String, Int> = emptyMap(),
+    /**
      * 値テーブルの項目ごとの設定 (項目キー → 範囲・警告値・桁数・ゲージの色)。
      * 先頭の項目の範囲・警告値・桁数は design を使い、ここでは色だけ使う
      */
     val itemOverrides: Map<String, ItemOverride> = emptyMap(),
 ) {
     /** 折れ線グラフの [index] 番目 (0 始まり) の項目が右の縦軸か */
-    fun isRightAxis(index: Int, key: String): Boolean = chartAxis[key] ?: (index % 2 == 0)
+    fun isRightAxis(index: Int, key: String): Boolean = axisNo(index, key) % 2 == 1
+
+    /** 折れ線グラフの [index] 番目の項目の縦軸の番号 (1 始まり、奇数 = 右・偶数 = 左) */
+    fun axisNo(index: Int, key: String): Int =
+        chartAxisNo[key]?.coerceAtLeast(1) ?: chartAxis[key]?.let { if (it) 1 else 2 } ?: (if (index % 2 == 0) 1 else 2)
 
     /** 折れ線グラフに出す項目すべて (先頭が [pidKey]) */
     val chartAllKeys: List<String> get() = listOf(pidKey) + chartKeys
 
     companion object {
-        /** 折れ線グラフに追加できる項目の数 (先頭と合わせて 12 本) */
-        const val MAX_CHART_EXTRA = 11
+        /** 折れ線グラフに追加できる項目の数 (実質上限なし) */
+        const val MAX_CHART_EXTRA = 999
         /** 値テーブルに追加できる項目の数 */
         const val MAX_TABLE_EXTRA = 29
         const val FLOAT_GROUPS = 6

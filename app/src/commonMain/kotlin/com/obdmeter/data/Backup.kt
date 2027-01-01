@@ -191,6 +191,7 @@ object BackupLogic {
                         chartKeys = g.chartKeys.map { keyRename[it] ?: it },
                         itemLabels = g.itemLabels.mapKeys { (k, _) -> keyRename[k] ?: k },
                         chartAxis = g.chartAxis.mapKeys { (k, _) -> keyRename[k] ?: k },
+                        chartAxisNo = g.chartAxisNo.mapKeys { (k, _) -> keyRename[k] ?: k },
                     )
                 })
             }
