@@ -2061,6 +2061,42 @@ private fun CaptureItems(
 }
 
 /** 並べる項目の一覧 (名前の書き換え・並べ替え・外す・追加)。値テーブルと変動監視で使う */
+/**
+ * 値テーブル・折れ線グラフの項目の並びを変える ([from] 番目を [to] 番目へ。0 = 先頭の「表示する項目」)。
+ * 先頭が変わるときは、先頭用に design に持っている表示名・範囲・警告値・桁数を項目について移す。
+ * 線の色 (番号順) と縦軸 (既定は番号で決まる) も項目について移す
+ */
+private fun GaugeConfig.withItemMoved(from: Int, to: Int): GaugeConfig {
+    val g = this
+    val d = g.design
+    val keys = g.chartAllKeys
+    if (from !in keys.indices || to !in keys.indices || from == to) return g
+    val list = keys.toMutableList()
+    val k = list.removeAt(from); list.add(to, k)
+    val newMain = list[0]
+    // 先頭 (表示する項目) が変わったら、その項目用の範囲の上書きは外す。表示名は項目について移す
+    // 縦軸は今の左右を項目ごとに決めておき、線の色は番号について並べ替える
+    val axis = g.chartAxis + keys.withIndex().associate { (idx, key) -> key to g.isRightAxis(idx, key) }
+    val colors = keys.indices.map { d.chartColors.getOrNull(it) }.toMutableList().also { val c = it.removeAt(from); it.add(to, c) }
+        .let { l -> l.dropLastWhile { it == null } }
+    if (newMain == g.pidKey) return g.copy(chartKeys = list.drop(1), chartAxis = axis, design = d.copy(chartColors = colors))
+    var labels = g.itemLabels - newMain
+    d.label?.takeIf { it.isNotBlank() }?.let { labels = labels + (g.pidKey to it) }
+    // 範囲・警告値・桁数は、先頭は design、2 番目以降は項目ごとの設定に持つので入れ替える
+    val oldMainOv = (g.itemOverrides[g.pidKey] ?: com.obdmeter.data.ItemOverride()).copy(
+        min = d.min, max = d.max, decimals = d.decimals,
+        useDefaultWarn = d.useDefaultWarn, warnAbove = d.warnAbove, warnBelow = d.warnBelow,
+    )
+    val newMainOv = g.itemOverrides[newMain] ?: com.obdmeter.data.ItemOverride()
+    val design = d.copy(
+        chartColors = colors,
+        label = g.itemLabels[newMain], min = newMainOv.min, max = newMainOv.max, decimals = newMainOv.decimals,
+        useDefaultWarn = newMainOv.useDefaultWarn, warnAbove = newMainOv.warnAbove, warnBelow = newMainOv.warnBelow,
+    )
+    val ovs = g.itemOverrides + (g.pidKey to oldMainOv) + (newMain to newMainOv.copy(min = null, max = null, decimals = null))
+    return g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels, itemOverrides = ovs, chartAxis = axis)
+}
+
 @Composable
 private fun ItemRows(
     g: GaugeConfig,
@@ -2071,27 +2107,7 @@ private fun ItemRows(
 ) {
     val d = g.design
     val keys = g.chartAllKeys
-    fun reorder(from: Int, to: Int) {
-        val list = keys.toMutableList()
-        val k = list.removeAt(from); list.add(to, k)
-        val newMain = list[0]
-        // 先頭 (表示する項目) が変わったら、その項目用の範囲の上書きは外す。表示名は項目について移す
-        if (newMain == g.pidKey) { replace(g.copy(chartKeys = list.drop(1))); return }
-        var labels = g.itemLabels - newMain
-        d.label?.takeIf { it.isNotBlank() }?.let { labels = labels + (g.pidKey to it) }
-        // 範囲・警告値・桁数は、先頭は design、2 番目以降は項目ごとの設定に持つので入れ替える
-        val oldMainOv = (g.itemOverrides[g.pidKey] ?: com.obdmeter.data.ItemOverride()).copy(
-            min = d.min, max = d.max, decimals = d.decimals,
-            useDefaultWarn = d.useDefaultWarn, warnAbove = d.warnAbove, warnBelow = d.warnBelow,
-        )
-        val newMainOv = g.itemOverrides[newMain] ?: com.obdmeter.data.ItemOverride()
-        val design = d.copy(
-            label = g.itemLabels[newMain], min = newMainOv.min, max = newMainOv.max, decimals = newMainOv.decimals,
-            useDefaultWarn = newMainOv.useDefaultWarn, warnAbove = newMainOv.warnAbove, warnBelow = newMainOv.warnBelow,
-        )
-        val ovs = g.itemOverrides + (g.pidKey to oldMainOv) + (newMain to newMainOv.copy(min = null, max = null, decimals = null))
-        replace(g.copy(pidKey = newMain, chartKeys = list.drop(1), design = design, itemLabels = labels, itemOverrides = ovs))
-    }
+    fun reorder(from: Int, to: Int) = replace(g.withItemMoved(from, to))
     Hint("名前の欄に入力すると、表に出す項目名を変えられます (空欄で標準の名前)。")
     keys.forEachIndexed { i, key ->
         val def = catalog.get(key)
@@ -2187,7 +2203,7 @@ private fun ChartItems(
     val d = g.design
     val look = g.look(catalog.get(g.pidKey) ?: return)
     Head("グラフに表示する項目と縦軸")
-    Hint("先頭は「表示する項目」です。縦軸は左右 2 つあり、項目ごとにどちらの軸に属するか選べます (既定は奇数番目が右、偶数番目が左)。各軸の範囲は、属する項目の目盛りの範囲 (最小〜最大) をまとめたものです。")
+    Hint("先頭は「表示する項目」です。▲▼ で並びを変えられます (線の色・縦軸は項目について移ります)。縦軸は左右 2 つあり、項目ごとにどちらの軸に属するか選べます (既定は奇数番目が右、偶数番目が左)。各軸の範囲は、属する項目の目盛りの範囲 (最小〜最大) をまとめたものです。")
     g.chartAllKeys.forEachIndexed { i, key ->
         val def = catalog.get(key)
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2202,6 +2218,11 @@ private fun ChartItems(
             FilterChip(!right, { replace(g.copy(chartAxis = g.chartAxis + (key to false))) }, { Text("左") },
                 Modifier.padding(end = 4.dp))
             FilterChip(right, { replace(g.copy(chartAxis = g.chartAxis + (key to true))) }, { Text("右") })
+            // 並び替え (先頭 = 表示する項目も入れ替えられる)
+            TextButton(onClick = { replace(g.withItemMoved(i, i - 1)) }, enabled = i > 0,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("▲") }
+            TextButton(onClick = { replace(g.withItemMoved(i, i + 1)) }, enabled = i < g.chartAllKeys.lastIndex,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp)) { Text("▼") }
             if (i > 0) {
                 TextButton(onClick = {
                     val keys = g.chartKeys.toMutableList().also { it.removeAt(i - 1) }

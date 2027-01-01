@@ -819,8 +819,8 @@ data class GaugeConfig(
     val chartAllKeys: List<String> get() = listOf(pidKey) + chartKeys
 
     companion object {
-        /** 折れ線グラフに追加できる項目の数 */
-        const val MAX_CHART_EXTRA = 5
+        /** 折れ線グラフに追加できる項目の数 (先頭と合わせて 12 本) */
+        const val MAX_CHART_EXTRA = 11
         /** 値テーブルに追加できる項目の数 */
         const val MAX_TABLE_EXTRA = 29
         const val FLOAT_GROUPS = 6

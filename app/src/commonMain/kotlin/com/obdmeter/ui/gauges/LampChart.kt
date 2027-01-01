@@ -81,6 +81,8 @@ val LocalGaugeDesignUpdate = staticCompositionLocalOf<((String, (com.obdmeter.da
 val CHART_PALETTE = listOf(
     Color(0xFF4FC3F7), Color(0xFFFF9800), Color(0xFF66BB6A),
     Color(0xFFEC407A), Color(0xFFFFCA28), Color(0xFFAB47BC),
+    Color(0xFF26C6DA), Color(0xFFFF7043), Color(0xFF9CCC65),
+    Color(0xFF7E57C2), Color(0xFFBDBDBD), Color(0xFF8D6E63),
 )
 
 fun chartColor(look: GaugeLook, index: Int): Color =
