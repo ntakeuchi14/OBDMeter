@@ -220,29 +220,19 @@ class MemoryHistoryStore(
         keys.mapNotNull { series(slot, it)?.firstOrNull()?.t }.minOrNull()
 
     override suspend fun exportCsvText(slot: String, keys: Collection<String>): Pair<Int, String> {
-        val fmt = HistoryCsv.dateFormat()
+        // 縦 = 時刻、横 = 項目 (グラフの項目の順)
         val sb = StringBuilder()
-        sb.append(HistoryStore.CSV_HEADER).append('\n')
-        var n = 0
-        for (k in keys.toSet().sorted()) {
-            for (r in series(slot, k).orEmpty()) {
-                sb.append(HistoryCsv.line(k, r.t, r.v, fmt)).append('\n')
-                n++
-            }
-        }
-        return n to sb.toString()
+        val w = HistoryCsv.WideWriter(keys.distinct(), { sb.append(it) })
+        keys.distinct().flatMap { k -> series(slot, k).orEmpty().map { Triple(k, it.t, it.v) } }
+            .sortedBy { it.second }
+            .forEach { (k, t, v) -> w.add(k, t, v) }
+        w.finish()
+        return w.rows to sb.toString()
     }
 
     override suspend fun importCsvText(slot: String, text: String): Pair<Int, Int> {
-        val formats = HistoryCsv.importFormats()
         var ok = 0
-        var bad = 0
-        for ((i, raw) in text.lineSequence().withIndex()) {
-            val line = raw.removePrefix("﻿").trim()
-            if (line.isEmpty()) continue
-            if (i == 0 && HistoryCsv.isHeader(line)) continue
-            val row = HistoryCsv.parseLine(line, formats)
-            if (row == null) { bad++; continue }
+        val bad = HistoryCsv.read(text.lineSequence()) { row ->
             put(slot, row.first, row.second / 1000 * 1000, row.third, false)
             ok++
         }

@@ -31,6 +31,26 @@ class HistoryCsvTest {
     }
 
     @Test
+    fun wideFormatRoundTrip() {
+        val t0 = HistoryCsv.parseLine("A,2026-01-02 03:04:05,1")!!.second
+        val sb = StringBuilder()
+        val w = HistoryCsv.WideWriter(listOf("RPM", "SPEED"), { sb.append(it) })
+        w.add("RPM", t0, 800.0); w.add("SPEED", t0 + 300, 12.5)
+        w.add("SPEED", t0 + 1000, 13.0)
+        w.finish()
+        assertEquals(2, w.rows)
+        assertEquals("datetime,RPM,SPEED\n2026-01-02 03:04:05,800,12.5\n2026-01-02 03:04:06,,13\n", sb.toString())
+        val rows = ArrayList<Triple<String, Long, Double>>()
+        val bad = HistoryCsv.read(sb.lineSequence()) { rows += it }
+        assertEquals(0, bad)
+        assertEquals(listOf(Triple("RPM", t0, 800.0), Triple("SPEED", t0, 12.5), Triple("SPEED", t0 + 1000, 13.0)), rows)
+        // 前の形 (key,datetime,value) も読める
+        val old = ArrayList<Triple<String, Long, Double>>()
+        HistoryCsv.read(sequenceOf(HistoryCsv.HEADER, "RPM,2026-01-02 03:04:05,800")) { old += it }
+        assertEquals(listOf(Triple("RPM", t0, 800.0)), old)
+    }
+
+    @Test
     fun formatsValues() {
         assertEquals("12", HistoryCsv.formatValue(12.0))
         assertEquals("-3", HistoryCsv.formatValue(-3.0))

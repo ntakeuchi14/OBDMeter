@@ -24,6 +24,76 @@ object HistoryCsv {
     /** 見出し行か */
     fun isHeader(line: String): Boolean = line.lowercase().startsWith("key")
 
+    /** 横並びの形 (縦 = 時刻、横 = 項目) の見出しの 1 列目 */
+    const val WIDE_TIME = "datetime"
+
+    /**
+     * 横並びの形で書き出す: 見出し `datetime,項目1,項目2,...`、1 行 = 1 秒。
+     * その秒に記録の無い項目は空欄。[add] は時刻の古い順に呼ぶ (同じ秒に同じ項目が 2 回あれば後の値)
+     */
+    class WideWriter(keys: List<String>, private val write: (String) -> Unit, private val fmt: DateFmt = dateFormat()) {
+        private val cols = keys.distinct()
+        private val index = cols.withIndex().associate { it.value to it.index }
+        private val row = arrayOfNulls<Double>(cols.size)
+        private var sec = Long.MIN_VALUE
+        /** 書き出した行数 (見出しを除く) */
+        var rows = 0
+            private set
+
+        init { write(WIDE_TIME + cols.joinToString("") { ",$it" } + "\n") }
+
+        fun add(key: String, time: Long, value: Double) {
+            val i = index[key] ?: return
+            val s = time / 1000 * 1000
+            if (s != sec) { flush(); sec = s }
+            row[i] = value
+        }
+
+        fun finish() = flush()
+
+        private fun flush() {
+            if (sec == Long.MIN_VALUE || row.all { it == null }) return
+            val sb = StringBuilder(fmt.format(sec))
+            for (i in row.indices) { sb.append(','); row[i]?.let { sb.append(formatValue(it)) }; row[i] = null }
+            write(sb.append('\n').toString())
+            rows++
+        }
+    }
+
+    /**
+     * CSV を読む。横並びの形 (見出しが datetime,...) と、前の形 (key,datetime,value) のどちらも読める。
+     * 読めた値ごとに [onRow] (キー, 時刻ミリ秒, 値) を呼び、読めなかった行数を返す
+     */
+    fun read(lines: Sequence<String>, onRow: (Triple<String, Long, Double>) -> Unit): Int {
+        val formats = importFormats()
+        var bad = 0
+        var wideKeys: List<String>? = null
+        for ((i, raw) in lines.withIndex()) {
+            val line = raw.removePrefix("\uFEFF").trim()
+            if (line.isEmpty()) continue
+            if (i == 0) {
+                val head = line.split(',').map { it.trim().trim('"') }
+                if (head.first().equals(WIDE_TIME, ignoreCase = true)) { wideKeys = head.drop(1); continue }
+                if (isHeader(line)) continue
+            }
+            val keys = wideKeys
+            if (keys == null) {
+                val row = parseLine(line, formats)
+                if (row == null) bad++ else onRow(row)
+                continue
+            }
+            val cols = line.split(',').map { it.trim().trim('"') }
+            val t = formats.firstNotNullOfOrNull { f -> f.parse(cols[0]) }
+            if (t == null) { bad++; continue }
+            for (j in keys.indices) {
+                val k = keys[j].takeIf { it.isNotEmpty() } ?: continue
+                val v = cols.getOrNull(j + 1)?.toDoubleOrNull()?.takeIf { !it.isNaN() && !it.isInfinite() } ?: continue
+                onRow(Triple(k, t, v))
+            }
+        }
+        return bad
+    }
+
     /** CSV 1 行を (キー, 時刻ミリ秒, 値) にする。読めなければ null */
     fun parseLine(line: String, formats: List<DateFmt> = importFormats()): Triple<String, Long, Double>? {
         val cols = line.split(',').map { it.trim().trim('"') }

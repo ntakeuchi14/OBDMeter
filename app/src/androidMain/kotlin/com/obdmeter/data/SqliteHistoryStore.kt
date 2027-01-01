@@ -291,25 +291,21 @@ class SqliteHistoryStore(context: Context, private val scope: CoroutineScope) : 
         }.getOrNull()
     }
 
-    /** [keys] の記録を CSV (key,datetime,value) で書き出す。書き出した行数を返す */
+    /** [keys] の記録を CSV (縦 = 時刻、横 = 項目) で書き出す。書き出した行数を返す */
     suspend fun exportCsv(slot: String, keys: Collection<String>, out: OutputStream): Int = withContext(Dispatchers.IO) {
-        val fmt = HistoryCsv.dateFormat()
-        var n = 0
         out.bufferedWriter(Charsets.UTF_8).use { w ->
-            w.write(HistoryStore.CSV_HEADER); w.write("\n")
+            val ww = HistoryCsv.WideWriter(keys.distinct(), { w.write(it) })
             if (keys.isNotEmpty()) {
                 db.rawQuery(
-                    "SELECT k, t, v FROM samples WHERE g = ? AND k IN (${keys.joinToString(",") { "?" }}) ORDER BY k, t",
+                    "SELECT k, t, v FROM samples WHERE g = ? AND k IN (${keys.joinToString(",") { "?" }}) ORDER BY t",
                     arrayOf(slot) + keys.toTypedArray(),
                 ).use { c ->
-                    while (c.moveToNext()) {
-                        w.write(HistoryCsv.line(c.getString(0), c.getLong(1), c.getDouble(2), fmt)); w.write("\n")
-                        n++
-                    }
+                    while (c.moveToNext()) ww.add(c.getString(0), c.getLong(1), c.getDouble(2))
                 }
             }
+            ww.finish()
+            ww.rows
         }
-        n
     }
 
     /**
@@ -317,7 +313,6 @@ class SqliteHistoryStore(context: Context, private val scope: CoroutineScope) : 
      * @return 読み込んだ行数と、読めなかった行数
      */
     suspend fun importCsv(slot: String, input: InputStream): Pair<Int, Int> = withContext(Dispatchers.IO) {
-        val formats = HistoryCsv.importFormats()
         var ok = 0
         var bad = 0
         input.bufferedReader(Charsets.UTF_8).useLines { lines ->
@@ -338,12 +333,7 @@ class SqliteHistoryStore(context: Context, private val scope: CoroutineScope) : 
                 }
                 batch.clear()
             }
-            for ((i, raw) in lines.withIndex()) {
-                val line = raw.removePrefix("﻿").trim()
-                if (line.isEmpty()) continue
-                if (i == 0 && HistoryCsv.isHeader(line)) continue // 見出し行
-                val row = HistoryCsv.parseLine(line, formats)
-                if (row == null) { bad++; continue }
+            bad = HistoryCsv.read(lines) { row ->
                 batch += row
                 ok++
                 if (batch.size >= 2000) flush()
