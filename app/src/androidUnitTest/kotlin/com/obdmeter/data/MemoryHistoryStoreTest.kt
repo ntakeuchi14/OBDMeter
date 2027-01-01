@@ -30,7 +30,8 @@ class MemoryHistoryStoreTest {
         val h = MemoryHistoryStore()
         h.store(mapOf("g" to mapOf("A" to 1.5, "B" to 2.0)), 1_700_000_000_000L)
         val (n, text) = h.exportCsvText("g", listOf("A", "B"))
-        assertEquals(2, n)
+        assertEquals(1, n) // 横並び: 同じ時刻の A と B は 1 行
+        assertTrue(text.startsWith("datetime,A,B\n"))
         val h2 = MemoryHistoryStore()
         val (ok, bad) = h2.importCsvText("x", text)
         assertEquals(2, ok)
