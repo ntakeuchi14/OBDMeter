@@ -2192,6 +2192,37 @@ private fun ItemOverrideRows(g: GaugeConfig, key: String, index: Int, def: com.o
     }
 }
 
+/**
+ * 折れ線グラフの項目ごとの範囲 (最小・最大)。縦軸の範囲は、その軸の項目の範囲をまとめたもの。
+ * 先頭の項目は design の「目盛りの範囲」、2 番目以降は項目ごとの設定に持つ
+ */
+@Composable
+private fun ChartRangeRow(
+    g: GaugeConfig, key: String, index: Int, def: com.obdmeter.core.PidDef,
+    update: ((GaugeDesign) -> GaugeDesign) -> Unit, replace: (GaugeConfig) -> Unit,
+) {
+    val ov = g.itemOverrides[key] ?: com.obdmeter.data.ItemOverride()
+    val mn = if (index == 0) g.design.min else ov.min
+    val mx = if (index == 0) g.design.max else ov.max
+    var open by remember(g.id, key) { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }, contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 20.dp, end = 8.dp)) {
+        Text((if (open) "▼ " else "▶ ") + "範囲 (最小・最大)" + if (mn != null || mx != null) " (変更あり)" else "", fontSize = 13.sp)
+    }
+    if (!open) return
+    Row(Modifier.padding(start = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        NumberField("最小", mn, def.min, Triple(g.id, key, "cmin"), Modifier.weight(1f)) { v ->
+            if (index == 0) update { it.copy(min = v) }
+            else replace(g.copy(itemOverrides = g.itemOverrides + (key to ov.copy(min = v))))
+        }
+        NumberField("最大", mx, def.max, Triple(g.id, key, "cmax"), Modifier.weight(1f)) { v ->
+            if (index == 0) update { it.copy(max = v) }
+            else replace(g.copy(itemOverrides = g.itemOverrides + (key to ov.copy(max = v))))
+        }
+    }
+    Text("空欄で項目の既定値 (${fmt(def.min)}〜${fmt(def.max)})。同じ縦軸の項目は、範囲をまとめた 1 本の目盛りになります。",
+        fontSize = 12.sp, color = GaugeColors.SubText, modifier = Modifier.padding(start = 20.dp, bottom = 4.dp))
+}
+
 /** 縦軸の番号の表示 (1 = 右1、2 = 左1、3 = 右2 …) */
 private fun axisLabel(no: Int): String = (if (no % 2 == 1) "右" else "左") + ((no + 1) / 2)
 
@@ -2215,7 +2246,9 @@ private fun ChartItems(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text(def?.name ?: "(見つかりません: $key)", fontSize = 14.sp)
-                if (def != null) Text("${def.unit}  範囲 ${fmt(def.min)}〜${fmt(def.max)}", color = GaugeColors.SubText, fontSize = 12.sp)
+                // 範囲は項目ごとに変えたもの (先頭は「目盛りの範囲」) を出す
+                val eff = def?.let { if (i == 0) it.copy(min = d.min ?: it.min, max = d.max ?: it.max) else g.itemOverrides[key]?.applyTo(it) ?: it }
+                if (eff != null) Text("${eff.unit}  範囲 ${fmt(eff.min)}〜${fmt(eff.max)}", color = GaugeColors.SubText, fontSize = 12.sp)
             }
             // 左右どちらの縦軸か
             // 縦軸: 右1 → 左1 → 右2 → 左2 … (番号が大きいほど外側)
@@ -2239,6 +2272,7 @@ private fun ChartItems(
                 }) { Text("外す") }
             }
         }
+        if (def != null) ChartRangeRow(g, key, i, def, update, replace)
     }
     if (g.chartKeys.size < GaugeConfig.MAX_CHART_EXTRA) {
         OutlinedButton(onClick = onAddItem) { Text("項目を追加") }
